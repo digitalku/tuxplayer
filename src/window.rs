@@ -9,6 +9,7 @@ use anyhow::Result;
 use gtk::{gdk, gio, glib};
 
 use crate::capture;
+use crate::mpris::{self, Mpris};
 use crate::player::{Player, PlayerEvent};
 use crate::time::format_time;
 use crate::tracks;
@@ -70,6 +71,7 @@ const KEY_SHORTCUTS: &[(&str, &str)] = &[
 #[derive(Default)]
 struct MediaInfo {
     file_name: String,
+    uri: String,
     has_video: bool,
     /// Tag untuk seluruh berkas (mis. ID3 di MP3).
     title: Option<String>,
@@ -121,6 +123,9 @@ pub struct Window {
     bar_hover: [gtk::EventControllerMotion; 2],
 
     media: RefCell<MediaInfo>,
+    /// Naik setiap berkas baru dibuka (dipakai MPRIS sebagai id track).
+    track_number: Cell<u32>,
+    mpris: RefCell<Option<Mpris>>,
     /// Frame yang dibekukan saat klik kanan, supaya "Salin Frame Ini"
     /// menyalin frame saat itu, bukan frame saat item menu diklik.
     context_frame: RefCell<Option<gdk::Texture>>,
@@ -344,6 +349,8 @@ impl Window {
             fullscreen_button,
             bar_hover,
             media: RefCell::default(),
+            track_number: Cell::new(0),
+            mpris: RefCell::default(),
             context_frame: RefCell::default(),
             audio_labels: RefCell::default(),
             text_labels: RefCell::default(),
@@ -361,6 +368,11 @@ impl Window {
         this.setup_drop_target();
         this.set_media_actions_enabled(false);
         this.start_position_timer();
+
+        let provider: Weak<dyn mpris::Provider> = Rc::downgrade(&this) as Weak<Self>;
+        this.mpris
+            .replace(Some(Mpris::new(provider, crate::APP_ID)));
+        this.mpris_update();
         Ok(this)
     }
 
@@ -403,6 +415,7 @@ impl Window {
         self.add_action("toggle-mute", |this| {
             this.player.set_muted(!this.player.is_muted());
             this.update_volume_icon();
+            this.mpris_update();
         });
         self.add_action("toggle-fullscreen", |this| {
             this.window.set_fullscreened(!this.window.is_fullscreen());
@@ -559,6 +572,7 @@ impl Window {
                     this.player.set_muted(false);
                 }
                 this.update_volume_icon();
+                this.mpris_update();
             }
         });
 
@@ -615,6 +629,8 @@ impl Window {
             if let Some(this) = weak.upgrade() {
                 this.player.stop();
                 this.context_menu.unparent();
+                // Lepas nama D-Bus sekarang supaya hilang dari panel media.
+                this.mpris.take();
             }
             glib::Propagation::Proceed
         });
@@ -678,6 +694,7 @@ impl Window {
                 this.accurate_seek.take();
                 this.last_user_seek.set(Some(Instant::now()));
                 this.player.seek(target, true);
+                this.mpris_seeked(target);
             }
         });
         self.accurate_seek.replace(Some(source));
@@ -697,22 +714,27 @@ impl Window {
     /// Maju/mundur `SEEK_STEP`, tepat (bukan ke keyframe terdekat).
     fn seek_relative(&self, forward: bool) {
         let Some(current) = self.current_position() else { return };
-
-        let mut target = if forward {
+        let target = if forward {
             current + SEEK_STEP
         } else {
             current.saturating_sub(SEEK_STEP)
         };
-        if let Some(duration) = self.player.duration() {
-            target = target.min(duration);
-        }
+        self.seek_to(target);
+    }
 
+    /// Seek tepat ke `target` (dibatasi durasi) dan perbarui tampilan.
+    fn seek_to(&self, target: Duration) {
+        let target = match self.player.duration() {
+            Some(duration) => target.min(duration),
+            None => target,
+        };
         self.cancel_accurate_seek();
         self.last_user_seek.set(Some(Instant::now()));
         self.seek.set_value(target.as_secs_f64());
         self.position_label.set_label(&format_time(target));
         self.player.seek(target, true);
         self.on_user_activity();
+        self.mpris_seeked(target);
     }
 
     fn change_volume(&self, delta: f64) {
@@ -1011,8 +1033,10 @@ impl Window {
 
         *self.media.borrow_mut() = MediaInfo {
             file_name,
+            uri: file.uri().to_string(),
             ..Default::default()
         };
+        self.track_number.set(self.track_number.get() + 1);
         self.cancel_accurate_seek();
         self.update_title();
         self.reset_time_display();
@@ -1038,11 +1062,17 @@ impl Window {
         if let Some(name) = subtitle_name {
             self.notify(&format!("Subtitle dimuat: {name}"));
         }
+        self.mpris_update();
     }
 
     // ── Kejadian dari player ─────────────────────────────────────────
 
     fn handle_player_event(&self, event: PlayerEvent) {
+        self.handle_player_event_inner(event);
+        self.mpris_update();
+    }
+
+    fn handle_player_event_inner(&self, event: PlayerEvent) {
         match event {
             PlayerEvent::StateChanged(state) => {
                 self.update_play_button(state);
@@ -1090,6 +1120,7 @@ impl Window {
                 // Berhenti di awal, siap diputar ulang dengan tombol play.
                 self.player.pause();
                 self.player.seek(Duration::ZERO, true);
+                self.mpris_seeked(Duration::ZERO);
             }
             PlayerEvent::Error(message) => {
                 eprintln!("TuxPlayer: {message}");
@@ -1100,6 +1131,24 @@ impl Window {
                 self.set_media_actions_enabled(false);
                 self.stack.set_visible_child_name("empty");
             }
+        }
+    }
+
+    // ── MPRIS ────────────────────────────────────────────────────────
+
+    fn has_media(&self) -> bool {
+        self.controls.is_sensitive()
+    }
+
+    fn mpris_update(&self) {
+        if let Some(mpris) = self.mpris.borrow().as_ref() {
+            mpris.update();
+        }
+    }
+
+    fn mpris_seeked(&self, position: Duration) {
+        if let Some(mpris) = self.mpris.borrow().as_ref() {
+            mpris.seeked(position);
         }
     }
 
@@ -1219,4 +1268,79 @@ fn time_label(xalign: f32) -> gtk::Label {
         .width_chars(7)
         .css_classes(["numeric", "dim-label"])
         .build()
+}
+
+impl mpris::Provider for Window {
+    fn snapshot(&self) -> mpris::Snapshot {
+        let loaded = self.has_media();
+        let media = self.media.borrow();
+        let status = if !loaded {
+            mpris::Status::Stopped
+        } else if self.player.is_playing() {
+            mpris::Status::Playing
+        } else {
+            mpris::Status::Paused
+        };
+        let artist = media.display_artist();
+        mpris::Snapshot {
+            status,
+            track_number: self.track_number.get(),
+            title: loaded.then(|| media.display_title().to_owned()),
+            artist: (loaded && !artist.is_empty()).then(|| artist.to_owned()),
+            url: loaded.then(|| media.uri.clone()),
+            length: if loaded { self.player.duration() } else { None },
+            volume: if self.player.is_muted() {
+                0.0
+            } else {
+                self.volume.value()
+            },
+            can_play: loaded,
+            can_seek: loaded && self.seek.is_sensitive(),
+        }
+    }
+
+    fn position(&self) -> Option<Duration> {
+        if self.has_media() {
+            self.current_position()
+        } else {
+            None
+        }
+    }
+
+    fn command(&self, command: mpris::Command) {
+        use mpris::Command;
+
+        let loaded = self.has_media();
+        match command {
+            Command::Play if loaded => self.player.play(),
+            Command::Pause => self.player.pause(),
+            Command::PlayPause if loaded => self.player.toggle(),
+            Command::Stop if loaded => {
+                self.player.pause();
+                self.seek_to(Duration::ZERO);
+            }
+            Command::SeekBy(offset) if loaded => {
+                if let Some(current) = self.current_position() {
+                    let delta = Duration::from_micros(offset.unsigned_abs());
+                    let target = if offset >= 0 {
+                        current + delta
+                    } else {
+                        current.saturating_sub(delta)
+                    };
+                    self.seek_to(target);
+                }
+            }
+            Command::SetPosition(position) if loaded => {
+                if self.player.duration().is_none_or(|d| position <= d) {
+                    self.seek_to(position);
+                }
+            }
+            Command::OpenUri(uri) => self.open_file(&gio::File::for_uri(&uri)),
+            // `value-changed` di slider yang meneruskan ke player.
+            Command::SetVolume(volume) => self.volume.set_value(volume),
+            Command::Raise => self.window.present(),
+            Command::Quit => self.window.close(),
+            _ => {}
+        }
+    }
 }

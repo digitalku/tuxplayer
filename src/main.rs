@@ -1,4 +1,5 @@
 mod capture;
+mod mpris;
 mod player;
 mod time;
 mod tracks;
