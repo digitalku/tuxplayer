@@ -1,0 +1,15 @@
+[package]
+name = "tuxplayer"
+version = "0.1.0"
+edition = "2024"
+description = "Media player Linux bergaya GNOME, ditulis dengan Rust + GTK4"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }
+gst = { package = "gstreamer", version = "0.25" }
+anyhow = "1"
+
+[profile.release]
+lto = "thin"

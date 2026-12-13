@@ -1,0 +1,17 @@
+/* Area video selalu hitam, juga saat letterbox. */
+.video-view {
+  background-color: black;
+}
+
+/* Tombol play/pause lebih besar dari tombol lain. */
+.play-button {
+  min-width: 46px;
+  min-height: 46px;
+  -gtk-icon-size: 22px;
+}
+
+/* Garis aksen saat berkas diseret ke atas jendela. */
+toolbarview:drop(active) {
+  outline: 3px solid @accent_color;
+  outline-offset: -3px;
+}
