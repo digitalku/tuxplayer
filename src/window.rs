@@ -68,6 +68,63 @@ const KEY_SHORTCUTS: &[(&str, &str)] = &[
     ("Escape", "win.leave-fullscreen"),
 ];
 
+/// Daftar di dialog Pintasan Keyboard, per bagian.
+const SHORTCUT_HELP: &[(&str, &[(&str, &str)])] = &[
+    (
+        "Pemutaran",
+        &[
+            ("Putar / Jeda", "space"),
+            ("Mundur 5 detik", "Left"),
+            ("Maju 5 detik", "Right"),
+            ("Naikkan volume", "Up"),
+            ("Turunkan volume", "Down"),
+            ("Bisukan", "m"),
+        ],
+    ),
+    (
+        "Tampilan",
+        &[
+            ("Layar penuh", "f"),
+            ("Keluar dari layar penuh", "Escape"),
+        ],
+    ),
+    (
+        "Track",
+        &[
+            ("Ganti track audio", "a"),
+            ("Ganti subtitle", "v"),
+        ],
+    ),
+    (
+        "Salin",
+        &[
+            ("Salin frame ini", COPY_FRAME_ACCEL),
+            ("Salin timestamp", COPY_TIMESTAMP_ACCEL),
+        ],
+    ),
+    (
+        "Umum",
+        &[
+            ("Buka berkas", "<Control>o"),
+            ("Pintasan keyboard", "<Control>question"),
+            ("Keluar", "<Control>q"),
+        ],
+    ),
+];
+
+/// Dialog daftar pintasan keyboard (Ctrl+?).
+pub fn shortcuts_dialog() -> adw::ShortcutsDialog {
+    let dialog = adw::ShortcutsDialog::new();
+    for &(title, items) in SHORTCUT_HELP {
+        let section = adw::ShortcutsSection::new(Some(title));
+        for &(label, accel) in items {
+            section.add(adw::ShortcutsItem::new(label, accel));
+        }
+        dialog.add(section);
+    }
+    dialog
+}
+
 #[derive(Default)]
 struct MediaInfo {
     file_name: String,
@@ -156,6 +213,7 @@ impl Window {
             .build();
 
         let menu = gio::Menu::new();
+        menu.append(Some("Pintasan Keyboard"), Some("app.shortcuts"));
         menu.append(Some("Tentang TuxPlayer"), Some("app.about"));
         let menu_button = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
@@ -172,7 +230,7 @@ impl Window {
 
         // ── Isi: kosong / video / audio ──────────────────────────────
         let empty_page = adw::StatusPage::builder()
-            .icon_name("multimedia-player-symbolic")
+            .icon_name("com.digitalku.tuxplayer-symbolic")
             .title("Tidak Ada Media")
             .description("Buka berkas audio atau video, atau seret ke sini")
             .child(

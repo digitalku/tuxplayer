@@ -119,7 +119,7 @@ pub struct Snapshot {
 impl Snapshot {
     fn track_id(&self) -> String {
         if self.can_play {
-            format!("/io/github/tuxplayer/TuxPlayer/Track/{}", self.track_number)
+            format!("/com/digitalku/tuxplayer/Track/{}", self.track_number)
         } else {
             NO_TRACK.to_owned()
         }

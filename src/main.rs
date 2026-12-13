@@ -13,7 +13,7 @@ use gtk::{gdk, gio, glib};
 
 use crate::window::Window;
 
-const APP_ID: &str = "io.github.tuxplayer.TuxPlayer";
+const APP_ID: &str = "com.digitalku.tuxplayer";
 
 /// Satu-satunya jendela aplikasi (dibuat saat pertama dibutuhkan).
 type WindowSlot = Rc<RefCell<Option<Rc<Window>>>>;
@@ -36,6 +36,7 @@ fn main() -> glib::ExitCode {
     app.connect_startup(|app| {
         adw::StyleManager::default().set_color_scheme(adw::ColorScheme::PreferDark);
         load_css();
+        setup_icons();
         setup_app_actions(app);
     });
 
@@ -97,6 +98,16 @@ fn show_startup_error(app: &adw::Application, message: &str) {
         .present();
 }
 
+/// Dijalankan dari folder sumber, ikon aplikasi belum terpasang.
+fn setup_icons() {
+    let dev = concat!(env!("CARGO_MANIFEST_DIR"), "/data/icons");
+    if std::path::Path::new(dev).is_dir()
+        && let Some(display) = gtk::gdk::Display::default()
+    {
+        gtk::IconTheme::for_display(&display).add_search_path(dev);
+    }
+}
+
 fn load_css() {
     let provider = gtk::CssProvider::new();
     provider.load_from_string(include_str!("../data/style.css"));
@@ -113,13 +124,22 @@ fn setup_app_actions(app: &adw::Application) {
     about.connect_activate(move |_, _| {
         let dialog = adw::AboutDialog::builder()
             .application_name("TuxPlayer")
-            .application_icon("multimedia-player")
+            .application_icon(APP_ID)
             .version(env!("CARGO_PKG_VERSION"))
+            .developer_name("Digitalku")
             .comments("Media player Linux bergaya GNOME, ditulis dengan Rust + GTK4 + GStreamer.")
             .license_type(gtk::License::Gpl30)
             .build();
         dialog.present(a.active_window().as_ref());
     });
+
+    let shortcuts = gio::SimpleAction::new("shortcuts", None);
+    let a = app.clone();
+    shortcuts.connect_activate(move |_, _| {
+        window::shortcuts_dialog().present(a.active_window().as_ref());
+    });
+    app.add_action(&shortcuts);
+    app.set_accels_for_action("app.shortcuts", &["<Control>question"]);
 
     let quit = gio::SimpleAction::new("quit", None);
     let a = app.clone();
