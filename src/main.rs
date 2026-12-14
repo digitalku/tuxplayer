@@ -1,6 +1,7 @@
 mod capture;
 mod mpris;
 mod player;
+mod test_hook;
 mod time;
 mod tracks;
 mod window;
@@ -67,6 +68,7 @@ fn ensure_window(app: &adw::Application, slot: &WindowSlot) -> Option<Rc<Window>
     match Window::new(app) {
         Ok(win) => {
             slot.replace(Some(win.clone()));
+            test_hook::start(&win);
             Some(win)
         }
         Err(err) => {

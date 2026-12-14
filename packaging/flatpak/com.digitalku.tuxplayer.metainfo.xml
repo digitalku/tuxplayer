@@ -30,6 +30,24 @@
   <provides>
     <binary>tuxplayer</binary>
   </provides>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A video with its subtitles, paused</caption>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.1.1/player.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The frame on screen copied to the clipboard as a picture</caption>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.1.1/copied.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A song, with its title and artist</caption>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.1.1/audio.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The keyboard shortcuts</caption>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.1.1/shortcuts.png</image>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <requires>
     <display_length compare="ge">360</display_length>
@@ -39,6 +57,11 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="0.1.1" date="2026-12-14">
+      <description>
+        <p>An artist name with an ampersand, such as Tux &amp; Friends, now shows on the music page instead of nothing. Screenshots for software centres.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-14">
       <description>
         <p>The first version: videos and music, five-second skips, full screen, copying a frame or a timestamp, audio tracks and subtitles, media keys, and keyboard shortcuts.</p>

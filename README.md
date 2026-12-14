@@ -60,6 +60,13 @@ scripts/install.sh
 
 Hapus lagi dengan `scripts/install.sh uninstall`.
 
+## Screenshot
+
+`scripts/screenshots.sh <folder-scratch>` membuat media demo (pemandangan
+senja buatan sendiri, tanpa urusan lisensi), menjalankan TuxPlayer di GNOME
+Shell headless lewat `scripts/headless.sh`, dan menulis
+`docs/screenshots/*.png` (1100×760) yang dipakai metainfo.
+
 ## Lisensi
 
 GPL-3.0-or-later.

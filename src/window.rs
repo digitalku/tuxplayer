@@ -1192,6 +1192,20 @@ impl Window {
         }
     }
 
+    // ── Untuk test_hook ──────────────────────────────────────────────
+
+    pub(crate) fn test_seek(&self, position: Duration) {
+        self.seek_to(position);
+    }
+
+    pub(crate) fn test_set_playing(&self, playing: bool) {
+        if playing {
+            self.player.play();
+        } else {
+            self.player.pause();
+        }
+    }
+
     // ── MPRIS ────────────────────────────────────────────────────────
 
     fn has_media(&self) -> bool {
@@ -1221,7 +1235,9 @@ impl Window {
         self.title.set_subtitle(artist);
         self.window.set_title(Some(&format!("{title} — TuxPlayer")));
         self.audio_page.set_title(title);
-        self.audio_page.set_description(Some(artist));
+        // Deskripsi StatusPage berupa markup: "Tux & Teman" harus di-escape.
+        self.audio_page
+            .set_description(Some(&glib::markup_escape_text(artist)));
     }
 
     fn update_play_button(&self, state: gst::State) {
