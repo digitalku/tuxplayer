@@ -1,0 +1,46 @@
+# The Flatpak of TuxPlayer, published on the Digitalku remote
+# (flatpak.digitalku.com). build-release.sh builds a tagged release from it,
+# build-local.sh the working tree. Both copy the tree to scratch/flatpak/src
+# with the crates vendored, so the build needs no network.
+#
+# Nothing is built besides TuxPlayer: the GNOME runtime carries GStreamer
+# with playbin, gtk4paintablesink and the subtitle overlay, and H.264, HEVC
+# and the other codecs come from org.freedesktop.Platform.codecs-extra,
+# which Flatpak installs with the runtime.
+app-id: com.digitalku.tuxplayer
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: tuxplayer
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --socket=pulseaudio
+  # Read only. A video opened through the file chooser or dropped on the
+  # window comes alone through the document portal, and the subtitles
+  # beside it (film.srt, film.id.srt) are loaded by looking in its folder.
+  - --filesystem=host:ro
+  # Play, pause and seek from GNOME's media controls and the media keys.
+  - --own-name=org.mpris.MediaPlayer2.tuxplayer
+
+modules:
+  - name: tuxplayer
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/tuxplayer/cargo
+    build-commands:
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/tuxplayer /app/bin/tuxplayer
+      - install -Dm644 data/com.digitalku.tuxplayer.desktop /app/share/applications/com.digitalku.tuxplayer.desktop
+      - install -Dm644 packaging/flatpak/com.digitalku.tuxplayer.metainfo.xml /app/share/metainfo/com.digitalku.tuxplayer.metainfo.xml
+      - cd data/icons/hicolor && find . -path '*/apps/com.digitalku.tuxplayer*' -type f -exec install -Dm644 {} /app/share/icons/hicolor/{} \;
+    sources:
+      - type: dir
+        path: ../../scratch/flatpak/src

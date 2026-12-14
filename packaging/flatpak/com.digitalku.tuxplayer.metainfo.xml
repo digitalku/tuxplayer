@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.digitalku.tuxplayer</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>TuxPlayer</name>
+  <summary>Play videos and music, and copy a frame or a timestamp</summary>
+  <developer id="com.digitalku">
+    <name>Digitalku</name>
+  </developer>
+  <description>
+    <p>
+      TuxPlayer is a simple video and music player for GNOME. Open a file, drop
+      it on the window or pass it on the command line, and it plays, with the
+      controls out of the way in full screen.
+    </p>
+    <ul>
+      <li>Right-click a video to copy the frame on screen as a picture, or its timestamp, such as 12:34</li>
+      <li>Skip five seconds back or forward with the arrow keys</li>
+      <li>Choose the audio track and the subtitles, and load subtitles from a file</li>
+      <li>Subtitles beside the video, such as film.srt or film.en.srt, are loaded by themselves</li>
+      <li>GNOME's media controls and your keyboard's media keys work with it</li>
+      <li>Keyboard shortcuts for everything, listed under Keyboard Shortcuts</li>
+    </ul>
+    <p>The interface is in Indonesian.</p>
+  </description>
+  <launchable type="desktop-id">com.digitalku.tuxplayer.desktop</launchable>
+  <url type="homepage">https://flatpak.digitalku.com/apps/tuxplayer/</url>
+  <url type="vcs-browser">https://github.com/digitalku/tuxplayer</url>
+  <provides>
+    <binary>tuxplayer</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-14">
+      <description>
+        <p>The first version: videos and music, five-second skips, full screen, copying a frame or a timestamp, audio tracks and subtitles, media keys, and keyboard shortcuts.</p>
+      </description>
+    </release>
+  </releases>
+</component>
