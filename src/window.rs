@@ -68,46 +68,46 @@ const KEY_SHORTCUTS: &[(&str, &str)] = &[
     ("Escape", "win.leave-fullscreen"),
 ];
 
-/// Daftar di dialog Pintasan Keyboard, per bagian.
+/// Daftar di dialog Keyboard Shortcuts, per bagian.
 const SHORTCUT_HELP: &[(&str, &[(&str, &str)])] = &[
     (
-        "Pemutaran",
+        "Playback",
         &[
-            ("Putar / Jeda", "space"),
-            ("Mundur 5 detik", "Left"),
-            ("Maju 5 detik", "Right"),
-            ("Naikkan volume", "Up"),
-            ("Turunkan volume", "Down"),
-            ("Bisukan", "m"),
+            ("Play / pause", "space"),
+            ("Back 5 seconds", "Left"),
+            ("Forward 5 seconds", "Right"),
+            ("Volume up", "Up"),
+            ("Volume down", "Down"),
+            ("Mute", "m"),
         ],
     ),
     (
-        "Tampilan",
+        "View",
         &[
-            ("Layar penuh", "f"),
-            ("Keluar dari layar penuh", "Escape"),
+            ("Fullscreen", "f"),
+            ("Leave fullscreen", "Escape"),
         ],
     ),
     (
-        "Track",
+        "Tracks",
         &[
-            ("Ganti track audio", "a"),
-            ("Ganti subtitle", "v"),
+            ("Next audio track", "a"),
+            ("Next subtitle", "v"),
         ],
     ),
     (
-        "Salin",
+        "Copy",
         &[
-            ("Salin frame ini", COPY_FRAME_ACCEL),
-            ("Salin timestamp", COPY_TIMESTAMP_ACCEL),
+            ("Copy this frame", COPY_FRAME_ACCEL),
+            ("Copy timestamp", COPY_TIMESTAMP_ACCEL),
         ],
     ),
     (
-        "Umum",
+        "General",
         &[
-            ("Buka berkas", "<Control>o"),
-            ("Pintasan keyboard", "<Control>question"),
-            ("Keluar", "<Control>q"),
+            ("Open file", "<Control>o"),
+            ("Keyboard shortcuts", "<Control>question"),
+            ("Quit", "<Control>q"),
         ],
     ),
 ];
@@ -207,17 +207,17 @@ impl Window {
         let title = adw::WindowTitle::new("TuxPlayer", "");
         let open_button = gtk::Button::builder()
             .icon_name("document-open-symbolic")
-            .tooltip_text("Buka Berkas (Ctrl+O)")
+            .tooltip_text("Open File (Ctrl+O)")
             .action_name("win.open")
             .focus_on_click(false)
             .build();
 
         let menu = gio::Menu::new();
-        menu.append(Some("Pintasan Keyboard"), Some("app.shortcuts"));
-        menu.append(Some("Tentang TuxPlayer"), Some("app.about"));
+        menu.append(Some("Keyboard Shortcuts"), Some("app.shortcuts"));
+        menu.append(Some("About TuxPlayer"), Some("app.about"));
         let menu_button = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
-            .tooltip_text("Menu Utama")
+            .tooltip_text("Main Menu")
             .menu_model(&menu)
             .primary(true)
             .focus_on_click(false)
@@ -231,11 +231,11 @@ impl Window {
         // ── Isi: kosong / video / audio ──────────────────────────────
         let empty_page = adw::StatusPage::builder()
             .icon_name("com.digitalku.tuxplayer-symbolic")
-            .title("Tidak Ada Media")
-            .description("Buka berkas audio atau video, atau seret ke sini")
+            .title("No Media")
+            .description("Open an audio or video file, or drop one here")
             .child(
                 &gtk::Button::builder()
-                    .label("Buka Berkas")
+                    .label("Open File")
                     .halign(gtk::Align::Center)
                     .css_classes(["pill", "suggested-action"])
                     .action_name("win.open")
@@ -282,7 +282,7 @@ impl Window {
         seek.set_hexpand(true);
         seek.set_draw_value(false);
         seek.set_focus_on_click(false);
-        seek.set_tooltip_text(Some("Posisi"));
+        seek.set_tooltip_text(Some("Position"));
 
         let seek_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         seek_row.append(&position_label);
@@ -291,18 +291,18 @@ impl Window {
 
         let back_button = control_button(
             "media-seek-backward-symbolic",
-            "Mundur 5 Detik (←)",
+            "Back 5 Seconds (←)",
             "win.seek-backward",
         );
         let play_button = control_button(
             "media-playback-start-symbolic",
-            "Putar (Spasi)",
+            "Play (Space)",
             "win.play-pause",
         );
         play_button.add_css_class("play-button");
         let forward_button = control_button(
             "media-seek-forward-symbolic",
-            "Maju 5 Detik (→)",
+            "Forward 5 Seconds (→)",
             "win.seek-forward",
         );
 
@@ -313,7 +313,7 @@ impl Window {
 
         let mute_button = control_button(
             "audio-volume-high-symbolic",
-            "Bisukan (M)",
+            "Mute (M)",
             "win.toggle-mute",
         );
         mute_button.add_css_class("flat");
@@ -326,7 +326,7 @@ impl Window {
 
         let fullscreen_button = control_button(
             "view-fullscreen-symbolic",
-            "Layar Penuh (F)",
+            "Fullscreen (F)",
             "win.toggle-fullscreen",
         );
         fullscreen_button.add_css_class("flat");
@@ -494,7 +494,7 @@ impl Window {
                 Some(label) if index >= 0 => {
                     this.notify_track_change(&format!("Subtitle: {label}"));
                 }
-                _ => this.notify_track_change("Subtitle mati"),
+                _ => this.notify_track_change("Subtitles off"),
             }
         });
         self.add_action("cycle-audio", |this| this.cycle_audio());
@@ -573,7 +573,7 @@ impl Window {
 
         for &(accel, action) in KEY_SHORTCUTS {
             let trigger = gtk::ShortcutTrigger::parse_string(accel)
-                .unwrap_or_else(|| panic!("shortcut tidak valid: {accel}"));
+                .unwrap_or_else(|| panic!("invalid shortcut: {accel}"));
             let weak = Rc::downgrade(self);
             let callback = gtk::CallbackAction::new(move |_, _| {
                 let Some(this) = weak.upgrade() else {
@@ -810,9 +810,9 @@ impl Window {
         self.toolbar.set_extend_content_to_bottom_edge(fullscreen);
 
         let (icon, tooltip) = if fullscreen {
-            ("view-restore-symbolic", "Keluar Layar Penuh (F)")
+            ("view-restore-symbolic", "Leave Fullscreen (F)")
         } else {
-            ("view-fullscreen-symbolic", "Layar Penuh (F)")
+            ("view-fullscreen-symbolic", "Fullscreen (F)")
         };
         self.fullscreen_button.set_icon_name(icon);
         self.fullscreen_button.set_tooltip_text(Some(tooltip));
@@ -892,11 +892,11 @@ impl Window {
         let menu = gio::Menu::new();
         menu.append_section(Some("Audio"), &radio_section("win.audio-track", &audio, None));
         menu.append_section(
-            Some("Subtitle"),
-            &radio_section("win.subtitle-track", &text, Some("Mati")),
+            Some("Subtitles"),
+            &radio_section("win.subtitle-track", &text, Some("Off")),
         );
         let load = gio::Menu::new();
-        load.append(Some("Muat Subtitle dari Berkas…"), Some("win.load-subtitle"));
+        load.append(Some("Load Subtitles from File…"), Some("win.load-subtitle"));
         menu.append_section(None, &load);
         self.tracks_button.set_menu_model(Some(&menu));
 
@@ -909,7 +909,7 @@ impl Window {
     fn cycle_audio(&self) {
         let count = self.audio_labels.borrow().len() as i32;
         if count <= 1 {
-            self.notify("Hanya ada satu track audio");
+            self.notify("There is only one audio track");
             return;
         }
         let next = (self.player.current_audio() + 1).rem_euclid(count);
@@ -920,7 +920,7 @@ impl Window {
     fn cycle_subtitle(&self) {
         let count = self.text_labels.borrow().len() as i32;
         if count == 0 {
-            self.notify("Tidak ada subtitle");
+            self.notify("No subtitles");
             return;
         }
         let next = match self.player.current_text() {
@@ -937,7 +937,7 @@ impl Window {
 
     fn show_subtitle_dialog(self: &Rc<Self>) {
         let filter = gtk::FileFilter::new();
-        filter.set_name(Some("Subtitle"));
+        filter.set_name(Some("Subtitles"));
         for extension in tracks::SUBTITLE_EXTENSIONS {
             filter.add_suffix(extension);
         }
@@ -945,7 +945,7 @@ impl Window {
         filters.append(&filter);
 
         let dialog = gtk::FileDialog::builder()
-            .title("Muat Subtitle")
+            .title("Load Subtitles")
             .modal(true)
             .filters(&filters)
             .default_filter(&filter)
@@ -967,7 +967,7 @@ impl Window {
         self.external_subtitle.replace(Some(name.clone()));
         self.select_external_subtitle.set(true);
         self.player.set_subtitle_uri(&file.uri());
-        self.notify(&format!("Subtitle dimuat: {name}"));
+        self.notify(&format!("Subtitles loaded: {name}"));
     }
 
     // ── Menu klik kanan & salin ke clipboard ─────────────────────────
@@ -985,12 +985,12 @@ impl Window {
         let menu = gio::Menu::new();
         // Item frame tidak muncul untuk berkas audio.
         if has_frame {
-            let item = gio::MenuItem::new(Some("Salin Frame Ini"), None);
+            let item = gio::MenuItem::new(Some("Copy This Frame"), None);
             item.set_action_and_target_value(Some("win.copy-frame"), Some(&true.to_variant()));
             item.set_attribute_value("accel", Some(&COPY_FRAME_ACCEL.to_variant()));
             menu.append_item(&item);
         }
-        let label = format!("Salin Timestamp ({})", format_time(position));
+        let label = format!("Copy Timestamp ({})", format_time(position));
         let item = gio::MenuItem::new(Some(&label), None);
         let millis = i64::try_from(position.as_millis()).unwrap_or(i64::MAX);
         item.set_action_and_target_value(Some("win.copy-timestamp"), Some(&millis.to_variant()));
@@ -1022,12 +1022,12 @@ impl Window {
             Some(texture) => {
                 self.window.clipboard().set_texture(&texture);
                 self.notify(&format!(
-                    "Frame disalin ({}×{})",
+                    "Frame copied ({}×{})",
                     texture.width(),
                     texture.height()
                 ));
             }
-            None => self.notify("Tidak ada frame video untuk disalin"),
+            None => self.notify("There is no video frame to copy"),
         }
     }
 
@@ -1039,7 +1039,7 @@ impl Window {
         let Some(position) = position else { return };
         let text = format_time(position);
         self.window.clipboard().set_text(&text);
-        self.notify(&format!("Timestamp {text} disalin"));
+        self.notify(&format!("Timestamp {text} copied"));
     }
 
     /// Saat dijeda, ganti track baru berlaku begitu video diputar lagi
@@ -1048,7 +1048,7 @@ impl Window {
         if self.player.is_playing() {
             self.notify(message);
         } else {
-            self.notify(&format!("{message} (aktif saat diputar)"));
+            self.notify(&format!("{message} (takes effect when playing)"));
         }
     }
 
@@ -1061,14 +1061,14 @@ impl Window {
 
     fn show_open_dialog(self: &Rc<Self>) {
         let filter = gtk::FileFilter::new();
-        filter.set_name(Some("Audio dan Video"));
+        filter.set_name(Some("Audio and Video"));
         filter.add_mime_type("audio/*");
         filter.add_mime_type("video/*");
         let filters = gio::ListStore::new::<gtk::FileFilter>();
         filters.append(&filter);
 
         let dialog = gtk::FileDialog::builder()
-            .title("Buka Media")
+            .title("Open Media")
             .modal(true)
             .filters(&filters)
             .default_filter(&filter)
@@ -1118,7 +1118,7 @@ impl Window {
         self.player
             .open_uri(&file.uri(), subtitle_uri.as_ref().map(|u| u.as_str()));
         if let Some(name) = subtitle_name {
-            self.notify(&format!("Subtitle dimuat: {name}"));
+            self.notify(&format!("Subtitles loaded: {name}"));
         }
         self.mpris_update();
     }
@@ -1182,7 +1182,7 @@ impl Window {
             }
             PlayerEvent::Error(message) => {
                 eprintln!("TuxPlayer: {message}");
-                let first_line = message.lines().next().unwrap_or("Gagal memutar media");
+                let first_line = message.lines().next().unwrap_or("The media could not be played");
                 self.toasts.add_toast(adw::Toast::new(first_line));
                 self.player.stop();
                 self.controls.set_sensitive(false);
@@ -1242,9 +1242,9 @@ impl Window {
 
     fn update_play_button(&self, state: gst::State) {
         let (icon, tooltip) = if state == gst::State::Playing {
-            ("media-playback-pause-symbolic", "Jeda (Spasi)")
+            ("media-playback-pause-symbolic", "Pause (Space)")
         } else {
-            ("media-playback-start-symbolic", "Putar (Spasi)")
+            ("media-playback-start-symbolic", "Play (Space)")
         };
         self.play_button.set_icon_name(icon);
         self.play_button.set_tooltip_text(Some(tooltip));
@@ -1296,9 +1296,9 @@ impl Window {
         };
         self.mute_button.set_icon_name(icon);
         self.mute_button.set_tooltip_text(Some(if muted {
-            "Bunyikan (M)"
+            "Unmute (M)"
         } else {
-            "Bisukan (M)"
+            "Mute (M)"
         }));
     }
 }
@@ -1318,7 +1318,7 @@ fn radio_section(action: &str, labels: &[String], off_label: Option<&str>) -> gi
         section.append_item(&item);
     }
     if labels.is_empty() && off_label.is_none() {
-        section.append(Some("Tidak ada"), None);
+        section.append(Some("None"), None);
     }
     section
 }

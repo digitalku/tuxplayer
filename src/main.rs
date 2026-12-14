@@ -21,7 +21,7 @@ type WindowSlot = Rc<RefCell<Option<Rc<Window>>>>;
 
 fn main() -> glib::ExitCode {
     if let Err(err) = gst::init() {
-        eprintln!("TuxPlayer: gagal menyiapkan GStreamer: {err}");
+        eprintln!("TuxPlayer: could not set up GStreamer: {err}");
         return glib::ExitCode::FAILURE;
     }
 
@@ -84,7 +84,7 @@ fn show_startup_error(app: &adw::Application, message: &str) {
     eprintln!("TuxPlayer: {message}");
     let page = adw::StatusPage::builder()
         .icon_name("dialog-error-symbolic")
-        .title("TuxPlayer Tidak Bisa Dimulai")
+        .title("TuxPlayer Could Not Start")
         .description(glib::markup_escape_text(message))
         .build();
     let toolbar = adw::ToolbarView::new();
@@ -129,7 +129,7 @@ fn setup_app_actions(app: &adw::Application) {
             .application_icon(APP_ID)
             .version(env!("CARGO_PKG_VERSION"))
             .developer_name("Digitalku")
-            .comments("Media player Linux bergaya GNOME, ditulis dengan Rust + GTK4 + GStreamer.")
+            .comments("A video and music player for GNOME, written in Rust with GTK 4 and GStreamer.")
             .license_type(gtk::License::Gpl30)
             .build();
         dialog.present(a.active_window().as_ref());

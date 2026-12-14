@@ -169,11 +169,11 @@ impl Mpris {
                 if let Some(inner) = weak.upgrade()
                     && let Err(err) = register(&inner, &connection)
                 {
-                    eprintln!("TuxPlayer: MPRIS gagal didaftarkan: {err}");
+                    eprintln!("TuxPlayer: could not register MPRIS: {err}");
                 }
             },
             |_, _| {},
-            |_, name| eprintln!("TuxPlayer: nama D-Bus {name} tidak didapat, MPRIS nonaktif"),
+            |_, name| eprintln!("TuxPlayer: did not get the D-Bus name {name}, MPRIS is off"),
         );
         inner.owner_id.replace(Some(owner_id));
 
@@ -284,7 +284,7 @@ fn register(inner: &Rc<Inner>, connection: &gio::DBusConnection) -> Result<(), g
     for iface in [ROOT_IFACE, PLAYER_IFACE] {
         let info = node
             .lookup_interface(iface)
-            .expect("interface ada di XML introspeksi");
+            .expect("the interface is in the introspection XML");
 
         let weak = Rc::downgrade(inner);
         let weak_get = weak.clone();
@@ -299,7 +299,7 @@ fn register(inner: &Rc<Inner>, connection: &gio::DBusConnection) -> Result<(), g
                         invocation.return_dbus_error("org.freedesktop.DBus.Error.InvalidArgs", &message)
                     }
                     None => invocation
-                        .return_dbus_error("org.freedesktop.DBus.Error.Failed", "TuxPlayer sedang ditutup"),
+                        .return_dbus_error("org.freedesktop.DBus.Error.Failed", "TuxPlayer is closing"),
                 }
             })
             .property(move |_, _, _, iface, name| {
@@ -342,15 +342,15 @@ fn handle_method(provider: &dyn Provider, method: &str, params: &Variant) -> Res
         // Belum ada playlist.
         "Next" | "Previous" => return Ok(()),
         "Seek" => {
-            let offset = params.child_value(0).get::<i64>().ok_or("Offset tidak valid")?;
+            let offset = params.child_value(0).get::<i64>().ok_or("Invalid Offset")?;
             Command::SeekBy(offset)
         }
         "SetPosition" => {
             let track = params
                 .child_value(0)
                 .get::<glib::variant::ObjectPath>()
-                .ok_or("TrackId tidak valid")?;
-            let position = params.child_value(1).get::<i64>().ok_or("Position tidak valid")?;
+                .ok_or("Invalid TrackId")?;
+            let position = params.child_value(1).get::<i64>().ok_or("Invalid Position")?;
             // Sesuai spesifikasi: abaikan kalau bukan track saat ini atau
             // posisinya negatif.
             if track.as_str() != provider.snapshot().track_id() || position < 0 {
@@ -359,10 +359,10 @@ fn handle_method(provider: &dyn Provider, method: &str, params: &Variant) -> Res
             Command::SetPosition(Duration::from_micros(position as u64))
         }
         "OpenUri" => {
-            let uri = params.child_value(0).get::<String>().ok_or("Uri tidak valid")?;
+            let uri = params.child_value(0).get::<String>().ok_or("Invalid Uri")?;
             Command::OpenUri(uri)
         }
-        other => return Err(format!("Metode tidak dikenal: {other}")),
+        other => return Err(format!("Unknown method: {other}")),
     };
     provider.command(command);
     Ok(())

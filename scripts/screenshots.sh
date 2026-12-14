@@ -10,8 +10,8 @@ work=$(mkdir -p "${1:?folder scratch}" && cd "$1" && pwd)
 cd "$root"
 
 python3 -I scripts/demo-media.py "$work/demo"
-film="$work/demo/Senja di Pantai.mkv"
-song="$work/demo/Ombak Pagi.ogg"
+film="$work/demo/Sunset at the Beach.mkv"
+song="$work/demo/Morning Waves.ogg"
 
 S="size:1100x760;wait:1;open:$film;wait:3;seek:41;wait:1.5;pause;wait:1;snap:player"
 S="$S;seek:43.4;wait:1.5;action:copy-frame=false;wait:0.6;snap:copied;wait:2.5"

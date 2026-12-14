@@ -74,11 +74,11 @@ def scene(path):
 
 def srt(path):
     lines = [
-        "Lihat, matahari hampir tenggelam.",
-        "Ombaknya tenang sekali sore ini.",
-        "Ayo duduk sebentar di sini.",
-        "Aku suka warna langit saat senja.",
-        "Besok kita ke sini lagi, ya?",
+        "Look, the sun is almost down.",
+        "The waves are so calm this evening.",
+        "Let's sit here for a while.",
+        "I love the colour of the sky at dusk.",
+        "Shall we come back tomorrow?",
     ]
     cues = []
     for i in range(30):
@@ -97,10 +97,10 @@ def ffmpeg(*args):
 def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    still = out / "senja.png"
+    still = out / "sunset.png"
     scene(still)
 
-    film = out / "Senja di Pantai.mkv"
+    film = out / "Sunset at the Beach.mkv"
     seconds = 120
     frames = seconds * 30
     # Geser dan perbesar pelan dari gambar 2560x1440 ke 1920x1080.
@@ -113,22 +113,22 @@ def main():
         "-map", "[v]", "-map", "1", "-t", str(seconds),
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
         "-c:a", "libvorbis",
-        "-metadata", "title=Senja di Pantai",
-        "-metadata:s:a:0", "language=ind",
+        "-metadata", "title=Sunset at the Beach",
+        "-metadata:s:a:0", "language=eng",
         str(film),
     )
-    srt(out / "Senja di Pantai.srt")
+    srt(out / "Sunset at the Beach.srt")
 
     ffmpeg(
         "-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.1",
         "-t", "214", "-c:a", "libvorbis",
-        "-metadata", "title=Ombak Pagi",
-        "-metadata", "artist=Tux & Teman",
-        "-metadata", "album=Pesisir",
-        str(out / "Ombak Pagi.ogg"),
+        "-metadata", "title=Morning Waves",
+        "-metadata", "artist=Tux & Friends",
+        "-metadata", "album=Coastline",
+        str(out / "Morning Waves.ogg"),
     )
     still.unlink()
-    print(f"media demo di {out}")
+    print(f"demo media in {out}")
 
 
 if __name__ == "__main__":

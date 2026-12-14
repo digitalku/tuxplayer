@@ -47,7 +47,7 @@ pub fn start(window: &Rc<Window>) {
 
 fn run(window: Rc<Window>, mut steps: VecDeque<String>) {
     let Some(step) = steps.pop_front() else {
-        eprintln!("tuxplayer: skrip selesai");
+        eprintln!("tuxplayer: script done");
         return;
     };
     let (name, arg) = step.split_once(':').unwrap_or((step.as_str(), ""));
@@ -70,7 +70,7 @@ fn run(window: Rc<Window>, mut steps: VecDeque<String>) {
                 format!("win.{action}")
             };
             if let Err(err) = WidgetExt::activate_action(&window.window, &action, param.as_ref()) {
-                eprintln!("tuxplayer: aksi {action} gagal: {err}");
+                eprintln!("tuxplayer: action {action} failed: {err}");
             }
         }
         "size" => {
@@ -82,13 +82,13 @@ fn run(window: Rc<Window>, mut steps: VecDeque<String>) {
         }
         "snap" => match snap(&window.window, arg) {
             Some(path) => eprintln!("tuxplayer: snapshot {}", path.display()),
-            None => eprintln!("tuxplayer: snapshot {arg} gagal"),
+            None => eprintln!("tuxplayer: snapshot {arg} failed"),
         },
         "quit" => {
             window.window.close();
             return;
         }
-        other => eprintln!("tuxplayer: langkah tidak dikenal: {other}"),
+        other => eprintln!("tuxplayer: unknown step: {other}"),
     }
 
     glib::timeout_add_local_once(delay, move || run(window, steps));

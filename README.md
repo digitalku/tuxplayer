@@ -1,40 +1,44 @@
 # TuxPlayer
 
-Pemutar video dan musik untuk desktop Linux, bergaya GNOME (GTK4 +
-libadwaita), ditulis dengan Rust dan memakai GStreamer.
+A video and music player for the Linux desktop, in the GNOME style (GTK 4 +
+libadwaita), written in Rust on top of GStreamer.
 
-## Fitur
+## Features
 
-- Putar video dan audio; buka lewat tombol, Ctrl+O, seret berkas ke jendela,
-  atau `tuxplayer berkas.mkv`.
-- Maju/mundur 5 detik, volume, bisukan, layar penuh (kontrol hilang sendiri).
-- Klik kanan di video:
-  - **Salin Frame Ini**: gambar frame saat itu ke clipboard (Ctrl+C).
-  - **Salin Timestamp**: menit dan detik saat itu, mis. `12:34` (Ctrl+Shift+C).
-- Pilih track audio dan subtitle (tombol subtitle di kiri bawah, atau A / V).
-  Subtitle di sebelah video (`film.srt`, `film.id.srt`, ...) dimuat otomatis,
-  dan subtitle lain bisa dimuat dari berkas (`.srt`, `.ass`, `.ssa`, `.vtt`, `.sub`).
-- MPRIS: muncul di panel media GNOME dan bisa dikontrol tombol media keyboard
-  atau `playerctl`.
+- Plays video and audio. Open a file with the button, Ctrl+O, by dropping it
+  on the window, or with `tuxplayer file.mkv`.
+- Back and forward 5 seconds, volume, mute, fullscreen (the controls hide
+  by themselves).
+- Right-click the video:
+  - **Copy This Frame**: the frame on screen, as a picture on the clipboard
+    (Ctrl+C).
+  - **Copy Timestamp**: the minutes and seconds at that point, e.g. `12:34`
+    (Ctrl+Shift+C).
+- Choose the audio and subtitle track (the subtitles button at the bottom
+  left, or A / V). Subtitles beside the video (`film.srt`, `film.en.srt`,
+  ...) load by themselves, and others can be loaded from a file (`.srt`,
+  `.ass`, `.ssa`, `.vtt`, `.sub`).
+- MPRIS: shows up in GNOME's media controls and works with the keyboard's
+  media keys or `playerctl`.
 
-## Pintasan keyboard
+## Keyboard shortcuts
 
-Daftar lengkapnya ada di menu → **Pintasan Keyboard** (Ctrl+?).
+The full list is under the menu → **Keyboard Shortcuts** (Ctrl+?).
 
-| Tombol | Fungsi |
+| Key | Action |
 |---|---|
-| Spasi / K | Putar / jeda |
-| ← / → | Mundur / maju 5 detik |
+| Space / K | Play / pause |
+| ← / → | Back / forward 5 seconds |
 | ↑ / ↓ | Volume |
-| M | Bisukan |
-| A / V | Ganti track audio / subtitle |
-| F / F11, Esc | Layar penuh, keluar |
-| Ctrl+C / Ctrl+Shift+C | Salin frame / timestamp |
-| Ctrl+O, Ctrl+Q | Buka berkas, keluar |
+| M | Mute |
+| A / V | Next audio track / subtitle |
+| F / F11, Esc | Fullscreen, leave it |
+| Ctrl+C / Ctrl+Shift+C | Copy frame / timestamp |
+| Ctrl+O, Ctrl+Q | Open file, quit |
 
-## Build dan pasang (Ubuntu)
+## Build and install (Ubuntu)
 
-Paket yang dibutuhkan:
+The packages it needs:
 
 ```sh
 sudo apt install build-essential pkgconf libgtk-4-dev libadwaita-1-dev \
@@ -43,30 +47,30 @@ sudo apt install build-essential pkgconf libgtk-4-dev libadwaita-1-dev \
   gstreamer1.0-plugins-ugly gstreamer1.0-libav
 ```
 
-Rust 1.88 atau lebih baru (edition 2024), mis. lewat [rustup](https://rustup.rs).
+Rust 1.88 or newer (edition 2024), e.g. through [rustup](https://rustup.rs).
 
-Jalankan langsung dari folder sumber:
+Run it straight from the source folder:
 
 ```sh
-cargo run -- /path/ke/video.mkv
+cargo run -- /path/to/video.mkv
 ```
 
-Pasang untuk pengguna ini (ke `~/.local`, tanpa sudo), lengkap dengan ikon dan
-entri di daftar aplikasi:
+Install it for this user (into `~/.local`, no sudo), with its icons and an
+entry in the application list:
 
 ```sh
 scripts/install.sh
 ```
 
-Hapus lagi dengan `scripts/install.sh uninstall`.
+Remove it again with `scripts/install.sh uninstall`.
 
-## Screenshot
+## Screenshots
 
-`scripts/screenshots.sh <folder-scratch>` membuat media demo (pemandangan
-senja buatan sendiri, tanpa urusan lisensi), menjalankan TuxPlayer di GNOME
-Shell headless lewat `scripts/headless.sh`, dan menulis
-`docs/screenshots/*.png` (1100×760) yang dipakai metainfo.
+`scripts/screenshots.sh <scratch-folder>` makes demo media (a home-made
+sunset scene, so no licensing to worry about), runs TuxPlayer in a headless
+GNOME Shell through `scripts/headless.sh`, and writes
+`docs/screenshots/*.png` (1100×760), which the metainfo uses.
 
-## Lisensi
+## License
 
 GPL-3.0-or-later.

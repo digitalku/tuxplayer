@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 /// Ekstensi subtitle yang bisa dibaca GStreamer (`subparse`).
 pub const SUBTITLE_EXTENSIONS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub"];
 
-/// Label menu untuk tiap track, misalnya "Indonesia" atau
-/// "Inggris — Komentar Sutradara". Label kembar diberi nomor track.
+/// Label menu untuk tiap track, misalnya "Indonesian" atau
+/// "English — Director's Commentary". Label kembar diberi nomor track.
 pub fn track_labels(tracks: &[Option<gst::TagList>]) -> Vec<String> {
     let labels: Vec<String> = tracks
         .iter()
@@ -48,7 +48,7 @@ pub fn external_track_index(tracks: &[Option<gst::TagList>]) -> Option<usize> {
     })
 }
 
-/// "Inggris", "Inggris" → "Inggris (1)", "Inggris (2)".
+/// "English", "English" → "English (1)", "English (2)".
 fn disambiguate(labels: Vec<String>) -> Vec<String> {
     labels
         .iter()
@@ -64,31 +64,31 @@ fn disambiguate(labels: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// Nama bahasa (dalam bahasa Indonesia) dari kode ISO 639-1/639-2.
+/// Nama bahasa (dalam bahasa Inggris) dari kode ISO 639-1/639-2.
 /// `None` untuk kode yang tidak dikenal atau "und" (tidak ditentukan).
 pub fn language_name(code: &str) -> Option<&'static str> {
     let name = match code.trim().to_ascii_lowercase().as_str() {
-        "id" | "in" | "ind" => "Indonesia",
-        "en" | "eng" => "Inggris",
-        "ms" | "msa" | "may" => "Melayu",
-        "jv" | "jav" => "Jawa",
-        "su" | "sun" => "Sunda",
-        "ja" | "jpn" => "Jepang",
-        "ko" | "kor" => "Korea",
+        "id" | "in" | "ind" => "Indonesian",
+        "en" | "eng" => "English",
+        "ms" | "msa" | "may" => "Malay",
+        "jv" | "jav" => "Javanese",
+        "su" | "sun" => "Sundanese",
+        "ja" | "jpn" => "Japanese",
+        "ko" | "kor" => "Korean",
         "zh" | "zho" | "chi" => "Mandarin",
-        "ar" | "ara" => "Arab",
+        "ar" | "ara" => "Arabic",
         "hi" | "hin" => "Hindi",
         "th" | "tha" => "Thai",
-        "vi" | "vie" => "Vietnam",
-        "tl" | "tgl" | "fil" => "Filipina",
-        "es" | "spa" => "Spanyol",
-        "pt" | "por" => "Portugis",
-        "fr" | "fra" | "fre" => "Prancis",
-        "de" | "deu" | "ger" => "Jerman",
-        "it" | "ita" => "Italia",
-        "nl" | "nld" | "dut" => "Belanda",
-        "ru" | "rus" => "Rusia",
-        "tr" | "tur" => "Turki",
+        "vi" | "vie" => "Vietnamese",
+        "tl" | "tgl" | "fil" => "Filipino",
+        "es" | "spa" => "Spanish",
+        "pt" | "por" => "Portuguese",
+        "fr" | "fra" | "fre" => "French",
+        "de" | "deu" | "ger" => "German",
+        "it" | "ita" => "Italian",
+        "nl" | "nld" | "dut" => "Dutch",
+        "ru" | "rus" => "Russian",
+        "tr" | "tur" => "Turkish",
         _ => return None,
     };
     Some(name)
@@ -127,8 +127,8 @@ fn subtitle_rank(stem: &str, name: &str) -> Option<u8> {
     // "film.id" → kode "id". "film2" tidak cocok karena harus ada titik.
     let tag = base.strip_prefix(stem)?.strip_prefix('.')?;
     Some(match language_name(tag) {
-        Some("Indonesia") => 1,
-        Some("Inggris") => 2,
+        Some("Indonesian") => 1,
+        Some("English") => 2,
         _ => 3,
     })
 }
@@ -184,12 +184,12 @@ mod tests {
         let mut commentary = english.clone();
         commentary
             .make_mut()
-            .add::<gst::tags::Title>(&"Komentar", gst::TagMergeMode::Append);
+            .add::<gst::tags::Title>(&"Commentary", gst::TagMergeMode::Append);
 
         let labels = track_labels(&[Some(english.clone()), Some(commentary), None, Some(english)]);
         assert_eq!(
             labels,
-            ["Inggris (1)", "Inggris — Komentar", "Track 3", "Inggris (4)"]
+            ["English (1)", "English — Commentary", "Track 3", "English (4)"]
         );
     }
 }

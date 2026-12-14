@@ -115,7 +115,7 @@ impl Player {
         let playbin = gst::ElementFactory::make("playbin")
             .property("video-sink", &video_sink)
             .build()
-            .context("Elemen GStreamer `playbin` tidak ditemukan (gstreamer1.0-plugins-base)")?;
+            .context("The GStreamer element `playbin` was not found (gstreamer1.0-plugins-base)")?;
 
         Ok(Self {
             playbin,
@@ -132,7 +132,7 @@ impl Player {
 
     /// Daftarkan penerima kejadian. Callback dijalankan di thread utama GTK.
     pub fn connect_events(&self, callback: impl Fn(PlayerEvent) + 'static) {
-        let bus = self.playbin.bus().expect("playbin selalu punya bus");
+        let bus = self.playbin.bus().expect("playbin always has a bus");
         let playbin = self.playbin.downgrade();
         let shared = self.shared.clone();
 
@@ -188,7 +188,7 @@ impl Player {
                 }
                 glib::ControlFlow::Continue
             })
-            .expect("bus hanya boleh punya satu watch");
+            .expect("a bus can only have one watch");
 
         self.bus_watch.replace(Some(guard));
     }

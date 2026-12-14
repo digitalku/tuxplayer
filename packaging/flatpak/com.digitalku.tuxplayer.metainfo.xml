@@ -22,7 +22,6 @@
       <li>GNOME's media controls and your keyboard's media keys work with it</li>
       <li>Keyboard shortcuts for everything, listed under Keyboard Shortcuts</li>
     </ul>
-    <p>The interface is in Indonesian.</p>
   </description>
   <launchable type="desktop-id">com.digitalku.tuxplayer.desktop</launchable>
   <url type="homepage">https://flatpak.digitalku.com/apps/tuxplayer/</url>
@@ -33,19 +32,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>A video with its subtitles, paused</caption>
-      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.1.1/player.png</image>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.2.0/player.png</image>
     </screenshot>
     <screenshot>
       <caption>The frame on screen copied to the clipboard as a picture</caption>
-      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.1.1/copied.png</image>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.2.0/copied.png</image>
     </screenshot>
     <screenshot>
       <caption>A song, with its title and artist</caption>
-      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.1.1/audio.png</image>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.2.0/audio.png</image>
     </screenshot>
     <screenshot>
       <caption>The keyboard shortcuts</caption>
-      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.1.1/shortcuts.png</image>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.2.0/shortcuts.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
@@ -57,6 +56,15 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="0.2.0" date="2026-12-14">
+      <description>
+        <p>TuxPlayer is now in English.</p>
+        <ul>
+          <li>Every menu, button, message and the keyboard shortcuts are in English, as are the names of audio and subtitle languages.</li>
+          <li>The keyboard shortcuts window no longer mixes two languages.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-14">
       <description>
         <p>An artist name with an ampersand, such as Tux &amp; Friends, now shows on the music page instead of nothing. Screenshots for software centres.</p>

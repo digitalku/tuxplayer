@@ -2,15 +2,12 @@
 Type=Application
 Name=TuxPlayer
 GenericName=Media Player
-GenericName[id]=Pemutar Media
 Comment=Play videos and music
-Comment[id]=Putar video dan musik
 Exec=tuxplayer %U
 Icon=com.digitalku.tuxplayer
 Terminal=false
 Categories=AudioVideo;Audio;Video;Player;GTK;GNOME;
 Keywords=video;movie;film;music;audio;player;subtitle;mpris;
-Keywords[id]=video;film;musik;lagu;audio;pemutar;subtitle;
 MimeType=video/mp4;video/x-matroska;video/webm;video/ogg;video/quicktime;video/x-msvideo;video/mpeg;video/x-flv;video/3gpp;audio/mpeg;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/x-wav;audio/aac;audio/mp4;audio/x-m4a;
 StartupNotify=true
 DBusActivatable=false
