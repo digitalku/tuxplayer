@@ -11,8 +11,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 
 bin="$PREFIX/bin/tuxplayer"
 desktop="$PREFIX/share/applications/$APP_ID.desktop"
-icon="$PREFIX/share/icons/hicolor/scalable/apps/$APP_ID.svg"
-symbolic="$PREFIX/share/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg"
+icons="$PREFIX/share/icons/hicolor"
 
 refresh() {
   command -v update-desktop-database >/dev/null &&
@@ -27,8 +26,11 @@ case "${1:-install}" in
     cargo build --release --locked --manifest-path "$root/Cargo.toml"
     install -Dm755 "$root/target/release/tuxplayer" "$bin"
     install -Dm644 "$root/data/$APP_ID.desktop" "$desktop"
-    install -Dm644 "$root/data/icons/hicolor/scalable/apps/$APP_ID.svg" "$icon"
-    install -Dm644 "$root/data/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg" "$symbolic"
+    # Semua ukuran ikon (PNG, scalable, symbolic), dengan struktur foldernya.
+    (cd "$root/data/icons/hicolor" && find . -path "*/apps/$APP_ID*" -type f) |
+      while read -r icon; do
+        install -Dm644 "$root/data/icons/hicolor/$icon" "$icons/$icon"
+      done
     refresh
     echo "TuxPlayer terpasang di $PREFIX. Cari \"TuxPlayer\" di daftar aplikasi."
     case ":$PATH:" in
@@ -37,7 +39,8 @@ case "${1:-install}" in
     esac
     ;;
   uninstall)
-    rm -f "$bin" "$desktop" "$icon" "$symbolic"
+    rm -f "$bin" "$desktop"
+    find "$icons" -path "*/apps/$APP_ID*" -type f -delete 2>/dev/null || true
     refresh
     echo "TuxPlayer dihapus dari $PREFIX."
     ;;

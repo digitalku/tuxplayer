@@ -1,0 +1,51 @@
+# Hanya untuk menjalankan dari folder sumber (cargo run): tanpa berkas ini
+# GTK tidak tahu ikon symbolic itu scalable dan memperbesarnya dari 16 px.
+# Tidak ikut dipasang; tema hicolor sistem punya index.theme sendiri.
+[Icon Theme]
+Name=Hicolor
+Comment=TuxPlayer (folder sumber)
+Directories=16x16/apps,24x24/apps,32x32/apps,48x48/apps,64x64/apps,128x128/apps,256x256/apps,512x512/apps,scalable/apps,symbolic/apps
+
+[16x16/apps]
+Size=16
+Type=Fixed
+
+[24x24/apps]
+Size=24
+Type=Fixed
+
+[32x32/apps]
+Size=32
+Type=Fixed
+
+[48x48/apps]
+Size=48
+Type=Fixed
+
+[64x64/apps]
+Size=64
+Type=Fixed
+
+[128x128/apps]
+Size=128
+Type=Fixed
+
+[256x256/apps]
+Size=256
+Type=Fixed
+
+[512x512/apps]
+Size=512
+Type=Fixed
+
+[scalable/apps]
+Size=128
+MinSize=8
+MaxSize=512
+Type=Scalable
+
+[symbolic/apps]
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable
