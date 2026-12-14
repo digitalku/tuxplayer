@@ -48,8 +48,6 @@
   <path d="M30.5 41 Q30.5 36.5 35 36.5 L40.5 36.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" fill="none"/>
   <!-- play -->
   <path d="M45 41 L45 57 L58 49 Z" fill="url(#play)" stroke="url(#play)" stroke-width="2.6" stroke-linejoin="round"/>
-  <!-- power led -->
-  <circle cx="76.5" cy="70" r="1.4" fill="#7DFFB0"/>
   <!-- rim light -->
   <rect x="5" y="5" width="90" height="83" rx="20" fill="none" stroke="#FFFFFF" stroke-opacity="0.35"/>
 </svg>
