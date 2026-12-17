@@ -1,6 +1,7 @@
 mod capture;
 mod mpris;
 mod player;
+mod settings;
 mod test_hook;
 mod time;
 mod tracks;
@@ -55,6 +56,14 @@ fn main() -> glib::ExitCode {
                 win.open_file(file);
             }
             win.window.present();
+        }
+    });
+
+    // Ctrl+Q keluar tanpa `close-request`: simpan setelan yang tertunda.
+    let s = slot.clone();
+    app.connect_shutdown(move |_| {
+        if let Some(win) = s.borrow().as_ref() {
+            win.save_settings_now();
         }
     });
 

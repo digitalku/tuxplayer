@@ -11,6 +11,7 @@ use gtk::{gdk, gio, glib};
 use crate::capture;
 use crate::mpris::{self, Mpris};
 use crate::player::{Player, PlayerEvent};
+use crate::settings;
 use crate::time::format_time;
 use crate::tracks;
 
@@ -28,6 +29,10 @@ const SEEK_STEP: Duration = Duration::from_secs(5);
 
 /// Perubahan volume per tekan panah atas/bawah.
 const VOLUME_STEP: f64 = 0.05;
+
+/// Volume disimpan ke berkas setelan setelah slider diam selama ini, supaya
+/// menggeser slider tidak menulis berkas berkali-kali.
+const VOLUME_SAVE_DELAY: Duration = Duration::from_millis(500);
 
 /// Di layar penuh, kontrol dan kursor hilang setelah mouse diam selama ini.
 const HIDE_CONTROLS_DELAY: Duration = Duration::from_millis(2500);
@@ -98,7 +103,7 @@ const SHORTCUT_HELP: &[(&str, &[(&str, &str)])] = &[
     (
         "Copy",
         &[
-            ("Copy this frame", COPY_FRAME_ACCEL),
+            ("Copy screenshot", COPY_FRAME_ACCEL),
             ("Copy timestamp", COPY_TIMESTAMP_ACCEL),
         ],
     ),
@@ -183,7 +188,7 @@ pub struct Window {
     /// Naik setiap berkas baru dibuka (dipakai MPRIS sebagai id track).
     track_number: Cell<u32>,
     mpris: RefCell<Option<Mpris>>,
-    /// Frame yang dibekukan saat klik kanan, supaya "Salin Frame Ini"
+    /// Frame yang dibekukan saat klik kanan, supaya "Copy Screenshot"
     /// menyalin frame saat itu, bukan frame saat item menu diklik.
     context_frame: RefCell<Option<gdk::Texture>>,
     /// Label track untuk menu dan notifikasi.
@@ -197,6 +202,8 @@ pub struct Window {
     accurate_seek: RefCell<Option<glib::SourceId>>,
     hide_controls: RefCell<Option<glib::SourceId>>,
     last_pointer: Cell<(f64, f64)>,
+    /// Penyimpanan volume yang sedang menunggu `VOLUME_SAVE_DELAY`.
+    save_volume: RefCell<Option<glib::SourceId>>,
 }
 
 impl Window {
@@ -318,7 +325,9 @@ impl Window {
         );
         mute_button.add_css_class("flat");
         let volume = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, VOLUME_STEP);
-        volume.set_value(1.0);
+        // Volume terakhir dari sesi sebelumnya (bawaan: penuh).
+        volume.set_value(settings::volume().unwrap_or(1.0));
+        player.set_volume(volume.value());
         volume.set_draw_value(false);
         volume.set_focus_on_click(false);
         volume.set_width_request(110);
@@ -418,6 +427,7 @@ impl Window {
             accurate_seek: RefCell::new(None),
             hide_controls: RefCell::new(None),
             last_pointer: Cell::new((-1.0, -1.0)),
+            save_volume: RefCell::new(None),
         });
 
         this.setup_actions();
@@ -426,6 +436,7 @@ impl Window {
         this.setup_drop_target();
         this.set_media_actions_enabled(false);
         this.start_position_timer();
+        this.update_volume_icon();
 
         let provider: Weak<dyn mpris::Provider> = Rc::downgrade(&this) as Weak<Self>;
         this.mpris
@@ -631,6 +642,7 @@ impl Window {
                 }
                 this.update_volume_icon();
                 this.mpris_update();
+                this.schedule_save_volume();
             }
         });
 
@@ -686,6 +698,7 @@ impl Window {
         self.window.connect_close_request(move |_| {
             if let Some(this) = weak.upgrade() {
                 this.player.stop();
+                this.save_settings_now();
                 this.context_menu.unparent();
                 // Lepas nama D-Bus sekarang supaya hilang dari panel media.
                 this.mpris.take();
@@ -793,6 +806,29 @@ impl Window {
         self.player.seek(target, true);
         self.on_user_activity();
         self.mpris_seeked(target);
+    }
+
+    fn schedule_save_volume(&self) {
+        if let Some(source) = self.save_volume.take() {
+            source.remove();
+        }
+        let weak = self.weak_self.clone();
+        let source = glib::timeout_add_local_once(VOLUME_SAVE_DELAY, move || {
+            let Some(this) = weak.upgrade() else { return };
+            // Sumber ini sudah selesai: lupakan id-nya, jangan di-remove.
+            this.save_volume.take();
+            settings::save_volume(this.volume.value());
+        });
+        self.save_volume.replace(Some(source));
+    }
+
+    /// Simpan sekarang setelan yang masih menunggu (saat jendela ditutup
+    /// atau aplikasi keluar lewat Ctrl+Q).
+    pub fn save_settings_now(&self) {
+        if let Some(source) = self.save_volume.take() {
+            source.remove();
+            settings::save_volume(self.volume.value());
+        }
     }
 
     fn change_volume(&self, delta: f64) {
@@ -985,7 +1021,7 @@ impl Window {
         let menu = gio::Menu::new();
         // Item frame tidak muncul untuk berkas audio.
         if has_frame {
-            let item = gio::MenuItem::new(Some("Copy This Frame"), None);
+            let item = gio::MenuItem::new(Some("Copy Screenshot"), None);
             item.set_action_and_target_value(Some("win.copy-frame"), Some(&true.to_variant()));
             item.set_attribute_value("accel", Some(&COPY_FRAME_ACCEL.to_variant()));
             menu.append_item(&item);
@@ -1022,12 +1058,12 @@ impl Window {
             Some(texture) => {
                 self.window.clipboard().set_texture(&texture);
                 self.notify(&format!(
-                    "Frame copied ({}×{})",
+                    "Screenshot copied ({}×{})",
                     texture.width(),
                     texture.height()
                 ));
             }
-            None => self.notify("There is no video frame to copy"),
+            None => self.notify("There is no video to take a screenshot of"),
         }
     }
 

@@ -26,6 +26,14 @@ use gtk::{gdk, glib};
 /// Waktu tunggu setelah ganti track sebelum seek aman dilakukan.
 const SWITCH_SETTLE: Duration = Duration::from_millis(600);
 
+/// Font subtitle teks (.srt, .vtt, subtitle teks di MKV). Tanpa ini
+/// `textoverlay` jatuh ke font bawaan fontconfig yang serif. Keluarga font
+/// berurutan sebagai cadangan: Cantarell ada di runtime Flatpak GNOME, Noto
+/// Sans di kebanyakan distro. Ukurannya ikut diskalakan dengan lebar video
+/// (`auto-resize` di `textoverlay`), jadi angka ini relatif, bukan piksel.
+/// Subtitle .ass/.ssa tidak terpengaruh: gayanya dari berkasnya sendiri.
+const SUBTITLE_FONT: &str = "Cantarell, Noto Sans, Sans Bold 16";
+
 /// Kejadian dari GStreamer bus yang perlu diketahui UI.
 #[derive(Debug)]
 pub enum PlayerEvent {
@@ -114,6 +122,7 @@ impl Player {
 
         let playbin = gst::ElementFactory::make("playbin")
             .property("video-sink", &video_sink)
+            .property("subtitle-font-desc", SUBTITLE_FONT)
             .build()
             .context("The GStreamer element `playbin` was not found (gstreamer1.0-plugins-base)")?;
 

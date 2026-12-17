@@ -10,8 +10,8 @@ libadwaita), written in Rust on top of GStreamer.
 - Back and forward 5 seconds, volume, mute, fullscreen (the controls hide
   by themselves).
 - Right-click the video:
-  - **Copy This Frame**: the frame on screen, as a picture on the clipboard
-    (Ctrl+C).
+  - **Copy Screenshot**: the video picture on screen, at the video's own
+    resolution and without the player's controls, on the clipboard (Ctrl+C).
   - **Copy Timestamp**: the minutes and seconds at that point, e.g. `12:34`
     (Ctrl+Shift+C).
 - Choose the audio and subtitle track (the subtitles button at the bottom
@@ -33,7 +33,7 @@ The full list is under the menu → **Keyboard Shortcuts** (Ctrl+?).
 | M | Mute |
 | A / V | Next audio track / subtitle |
 | F / F11, Esc | Fullscreen, leave it |
-| Ctrl+C / Ctrl+Shift+C | Copy frame / timestamp |
+| Ctrl+C / Ctrl+Shift+C | Copy screenshot / timestamp |
 | Ctrl+O, Ctrl+Q | Open file, quit |
 
 ## Build and install (Ubuntu)
