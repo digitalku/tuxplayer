@@ -14,13 +14,15 @@ film="$work/demo/Sunset at the Beach.mkv"
 song="$work/demo/Morning Waves.ogg"
 
 S="size:1100x760;wait:1;open:$film;wait:3;seek:41;wait:1.5;pause;wait:1;snap:player"
-S="$S;seek:43.4;wait:1.5;action:copy-frame=false;wait:0.6;snap:copied;wait:2.5"
+S="$S;hover:0.86;wait:2;snap:preview;leave;wait:0.5"
+S="$S;menu;wait:1;snap:menu;leave;wait:0.5"
 S="$S;open:$song;wait:2;seek:83;wait:1;pause;wait:1;snap:audio"
 S="$S;action:app.shortcuts;wait:1;snap:shortcuts;quit"
 TMPDIR="$work" WAIT=60 scripts/headless.sh "$S"
 
 mkdir -p docs/screenshots
-for n in player copied audio shortcuts; do
+rm -f docs/screenshots/*.png
+for n in player preview menu audio shortcuts; do
   python3 -I -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], optimize=True)" \
     "$work/tuxplayer-$n.png" "docs/screenshots/$n.png"
 done

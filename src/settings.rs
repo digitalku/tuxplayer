@@ -12,7 +12,9 @@ const GROUP: &str = "player";
 const VOLUME: &str = "volume";
 
 fn path() -> PathBuf {
-    glib::user_config_dir().join("tuxplayer").join("settings.ini")
+    glib::user_config_dir()
+        .join("tuxplayer")
+        .join("settings.ini")
 }
 
 /// Baca berkas setelan; kosong kalau belum ada atau rusak.

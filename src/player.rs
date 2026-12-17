@@ -71,6 +71,9 @@ struct Shared {
     pending_text: Cell<Option<Option<i32>>>,
     last_switch: Cell<Option<Instant>>,
     deferred_seek: RefCell<Option<glib::SourceId>>,
+    /// Kecepatan putar selain 1×. Disimpan di sini karena setiap seek
+    /// membawa kecepatannya sendiri: seek tanpa `rate` kembali ke 1×.
+    rate: Cell<Option<f64>>,
 }
 
 impl Shared {
@@ -80,6 +83,12 @@ impl Shared {
         }
     }
 
+    fn rate(&self) -> f64 {
+        self.rate.get().unwrap_or(1.0)
+    }
+
+    /// Dipanggil juga saat pipeline dimuat ulang untuk subtitle eksternal:
+    /// kecepatan putar sengaja tidak ikut di-reset di sini.
     fn reset(&self) {
         self.restore.set(None);
         self.pending_audio.set(None);
@@ -98,33 +107,14 @@ pub struct Player {
 
 impl Player {
     pub fn new() -> Result<Self> {
-        let gtksink = gst::ElementFactory::make("gtk4paintablesink")
-            .build()
-            .context(
-                "Plugin GStreamer `gtk4paintablesink` tidak ditemukan. \
-                 Pasang dengan: sudo apt install gstreamer1.0-gtk4",
-            )?;
-        let paintable = gtksink.property::<gdk::Paintable>("paintable");
+        let (video_sink, paintable) = make_video_sink()?;
+        let playbin = make_playbin(&video_sink)?;
+        playbin.set_property("subtitle-font-desc", SUBTITLE_FONT);
 
-        // Kalau GTK memakai OpenGL, bungkus sink dengan `glsinkbin` supaya
-        // frame tetap di GPU (tanpa salin ke memori biasa).
-        let has_gl = paintable
-            .property::<Option<gdk::GLContext>>("gl-context")
-            .is_some();
-        let video_sink = if has_gl {
-            gst::ElementFactory::make("glsinkbin")
-                .property("sink", &gtksink)
-                .build()
-                .unwrap_or(gtksink)
-        } else {
-            gtksink
-        };
-
-        let playbin = gst::ElementFactory::make("playbin")
-            .property("video-sink", &video_sink)
-            .property("subtitle-font-desc", SUBTITLE_FONT)
-            .build()
-            .context("The GStreamer element `playbin` was not found (gstreamer1.0-plugins-base)")?;
+        // Supaya suara tidak berubah nada saat diputar lebih cepat/lambat.
+        if let Ok(scaletempo) = gst::ElementFactory::make("scaletempo").build() {
+            playbin.set_property("audio-filter", &scaletempo);
+        }
 
         Ok(Self {
             playbin,
@@ -172,7 +162,7 @@ impl Player {
                     MessageView::AsyncDone(_) => {
                         // Pipeline baru dimuat ulang: kembali ke posisi semula.
                         if let Some(r) = shared.restore.take() {
-                            seek_now(&playbin, r.position, true);
+                            seek_now(&playbin, r.position, true, shared.rate());
                             if r.resume_playing {
                                 let _ = playbin.set_state(gst::State::Playing);
                             }
@@ -205,6 +195,7 @@ impl Player {
     /// Ganti media dan langsung putar, opsional dengan subtitle eksternal.
     pub fn open_uri(&self, uri: &str, subtitle_uri: Option<&str>) {
         self.shared.reset();
+        self.shared.rate.set(None);
         let _ = self.playbin.set_state(gst::State::Null);
         self.playbin.set_property("uri", uri);
         // Selalu diset (juga ke None) supaya subtitle berkas sebelumnya
@@ -352,22 +343,63 @@ impl Player {
             .map(|t| SWITCH_SETTLE.saturating_sub(t.elapsed()))
             .filter(|wait| !wait.is_zero());
         let Some(wait) = wait else {
-            seek_now(&self.playbin, position, accurate);
+            seek_now(&self.playbin, position, accurate, self.shared.rate());
             return;
         };
 
         let playbin = self.playbin.downgrade();
         let shared = Rc::downgrade(&self.shared);
         let source = glib::timeout_add_local_once(wait, move || {
-            if let Some(shared) = shared.upgrade() {
-                // Sumber ini sudah selesai: lupakan id-nya, jangan di-remove.
-                shared.deferred_seek.take();
-            }
+            let Some(shared) = shared.upgrade() else { return };
+            // Sumber ini sudah selesai: lupakan id-nya, jangan di-remove.
+            shared.deferred_seek.take();
             if let Some(playbin) = playbin.upgrade() {
-                seek_now(&playbin, position, accurate);
+                seek_now(&playbin, position, accurate, shared.rate());
             }
         });
         self.shared.deferred_seek.replace(Some(source));
+    }
+
+    /// Ubah kecepatan putar (1.0 = normal; kembali ke 1× saat berkas baru
+    /// dibuka): lewat seek tepat ke posisi sekarang dengan
+    /// `rate` baru (ditunda dulu kalau track baru saja diganti).
+    pub fn set_rate(&self, rate: f64) {
+        self.shared
+            .rate
+            .set(((rate - 1.0).abs() > f64::EPSILON).then_some(rate));
+        if let Some(position) = self.position() {
+            self.seek(position, true);
+        }
+    }
+
+    /// Caps dan tag stream video yang sedang diputar (untuk Properties).
+    pub fn video_stream(&self) -> (Option<gst::Caps>, Option<gst::TagList>) {
+        self.current_stream("current-video", "get-video-pad", "get-video-tags")
+    }
+
+    /// Caps dan tag track audio yang sedang diputar.
+    pub fn audio_stream(&self) -> (Option<gst::Caps>, Option<gst::TagList>) {
+        self.current_stream("current-audio", "get-audio-pad", "get-audio-tags")
+    }
+
+    fn current_stream(
+        &self,
+        current: &str,
+        pad_signal: &str,
+        tags_signal: &str,
+    ) -> (Option<gst::Caps>, Option<gst::TagList>) {
+        let index = self.playbin.property::<i32>(current);
+        if index < 0 {
+            return (None, None);
+        }
+        let caps = self
+            .playbin
+            .emit_by_name::<Option<gst::Pad>>(pad_signal, &[&index])
+            .and_then(|pad| pad.current_caps());
+        let tags = self
+            .playbin
+            .emit_by_name::<Option<gst::TagList>>(tags_signal, &[&index]);
+        (caps, tags)
     }
 
     pub fn has_video(&self) -> bool {
@@ -396,14 +428,62 @@ impl Drop for Player {
     }
 }
 
-fn seek_now(playbin: &gst::Element, position: Duration, accurate: bool) {
+/// Sink video untuk `gtk::Picture`, plus paintable-nya. Kalau GTK memakai
+/// OpenGL, sink dibungkus `glsinkbin` supaya frame tetap di GPU (tanpa
+/// salin ke memori biasa).
+pub(crate) fn make_video_sink() -> Result<(gst::Element, gdk::Paintable)> {
+    let gtksink = gst::ElementFactory::make("gtk4paintablesink")
+        .build()
+        .context(
+            "Plugin GStreamer `gtk4paintablesink` tidak ditemukan. \
+             Pasang dengan: sudo apt install gstreamer1.0-gtk4",
+        )?;
+    let paintable = gtksink.property::<gdk::Paintable>("paintable");
+    let has_gl = paintable
+        .property::<Option<gdk::GLContext>>("gl-context")
+        .is_some();
+    let video_sink = if has_gl {
+        gst::ElementFactory::make("glsinkbin")
+            .property("sink", &gtksink)
+            .build()
+            .unwrap_or(gtksink)
+    } else {
+        gtksink
+    };
+    Ok((video_sink, paintable))
+}
+
+pub(crate) fn make_playbin(video_sink: &gst::Element) -> Result<gst::Element> {
+    gst::ElementFactory::make("playbin")
+        .property("video-sink", video_sink)
+        .build()
+        .context("The GStreamer element `playbin` was not found (gstreamer1.0-plugins-base)")
+}
+
+/// `accurate = false` lompat ke keyframe terdekat (cepat). `false` kalau
+/// seek ditolak (mis. pipeline belum siap).
+pub(crate) fn seek_now(
+    playbin: &gst::Element,
+    position: Duration,
+    accurate: bool,
+    rate: f64,
+) -> bool {
     let flags = if accurate {
         gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE
     } else {
         gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT | gst::SeekFlags::SNAP_NEAREST
     };
     let target = gst::ClockTime::from_nseconds(position.as_nanos() as u64);
-    let _ = playbin.seek_simple(flags, target);
+    playbin
+        .seek(
+            rate,
+            flags,
+            gst::SeekType::Set,
+            Some(target),
+            gst::SeekType::None,
+            gst::ClockTime::NONE,
+        )
+        .is_ok()
 }
 
 /// Terapkan pilihan track yang antre selama video dijeda.
@@ -440,7 +520,7 @@ fn flag(playbin: &gst::Element, nick: &str) -> bool {
         .is_some_and(|class| class.is_set_by_nick(&value, nick))
 }
 
-fn set_flag(playbin: &gst::Element, nick: &str, on: bool) {
+pub(crate) fn set_flag(playbin: &gst::Element, nick: &str, on: bool) {
     // Mengubah flags memicu konfigurasi ulang pipeline: lewati kalau sama.
     if flag(playbin, nick) == on {
         return;

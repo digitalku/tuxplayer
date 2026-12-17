@@ -1,6 +1,6 @@
 [package]
 name = "tuxplayer"
-version = "0.2.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Media player Linux bergaya GNOME, ditulis dengan Rust + GTK4"

@@ -1,36 +1,32 @@
 # TODO TuxPlayer
 
-## 1. Preview thumbnail saat hover di seek bar (mirip YouTube)
+## 1. Preview thumbnail saat hover di seek bar ✅ (2026-12-17)
 
-Pipeline GStreamer kedua yang terpisah dari pemutar utama, jadi video yang
-sedang diputar tidak terganggu. Tidak perlu crate baru.
+`src/preview.rs`: `playbin` kedua yang terpisah dari pemutar utama, selalu
+dijeda, tanpa audio dan subtitle. Tidak ada crate baru.
 
-**Pipeline preview (`src/preview.rs`, baru)**
-- [ ] `playbin` kedua: `video-sink` = `gtk4paintablesink`, `audio-sink` = `fakesink`, subtitle mati
-- [ ] `load(uri)` bersamaan dengan load video utama, lalu set ke Paused
-- [ ] `seek_to(pos)` dengan `KEY_UNIT | FLUSH` (lompat ke keyframe, cepat)
-- [ ] Hanya untuk file yang punya video (`n-video > 0`); file audio cukup tampil waktu saja
-- [ ] Set ke `Null` saat file diganti atau jendela ditutup
-
-**Hover di seek bar (`src/window.rs`)**
-- [ ] `EventControllerMotion` di `gtk::Scale` (`seek`)
-- [ ] Ubah x mouse jadi waktu lewat `range_rect()` (area trough), supaya akurat walau ada margin
-- [ ] Debounce ~60–100 ms supaya tidak seek di setiap piksel
-- [ ] Sembunyikan popup saat mouse keluar
-
-**Popup**
-- [ ] `gtk::Popover` tanpa panah: `gtk::Picture` (~160×90, rasio ikut video) + label waktu
-- [ ] Ikuti x kursor (`set_pointing_to`), tidak keluar tepi jendela
-- [ ] Gaya Adwaita di `data/style.css` (sudut membulat, bayangan tipis)
-
-**Kasus khusus**
-- [ ] Putuskan: popup tetap muncul atau tidak saat seek bar di-drag
-- [ ] Video 4K: tahan seek berikutnya sampai frame sebelumnya selesai di-decode
-- [ ] Fullscreen: popup muncul selama kontrol tampil
-
-**Catatan:** seek ke keyframe membuat preview bisa meleset beberapa detik dari
-posisi mouse. Alternatif nanti: thumbnail dibuat di awal (tiap ~10 detik) dan
-di-cache, jadi hover instan tapi makan RAM dan proses latar belakang.
+- [x] Pipeline baru dimuat saat seek bar pertama kali disorot (bukan saat berkas dibuka), dilepas
+      (`Null`) saat berkas diganti, gagal diputar, atau jendela ditutup
+- [x] Bertahap seperti YouTube (permintaan user 2026-12-17): video dibagi slot (durasi/200,
+      1–10 detik); gambar baru diminta hanya saat mouse pindah slot, label waktu tetap mengikuti
+      mouse. Gambar lama tetap tampil sampai yang baru siap (tidak berkedip)
+- [x] Cache gambar kecil per slot (lebar 176 × skala layar, maks. 300 gambar): bolak-balik di
+      seek bar langsung tampil. Dikosongkan saat berkas diganti
+- [x] Seek ke keyframe terdekat. Seek kedua "tepat" saat mouse diam dibuang, karena membuat
+      gambar meloncat dua kali; akibatnya di video dengan keyframe jarang gambar bisa meleset
+      beberapa detik (YouTube juga tidak persis)
+- [x] Paling banyak satu seek berjalan; slot yang diminta selama itu ditampung, hanya yang terakhir
+      dijalankan (aman untuk video besar/4K)
+- [x] Gambar diambil di idle sesudah `AsyncDone`, supaya bukan frame sebelumnya yang tertangkap
+- [x] Popover 10 px lebih ke atas dari seek bar (`set_offset`)
+- [x] Saat mouse digeser cepat, gambar berganti paling cepat tiap 150 ms (seperti YouTube, permintaan
+      user 2026-12-17); slot tempat mouse berhenti selalu tampil. Label waktu tetap tanpa jeda
+- [x] Posisi dari `range_rect()` (area trough), sama seperti saat seek bar diklik
+- [x] Popover tanpa panah, lebar 176 px, tinggi ikut rasio video (`adw::Clamp`, karena ukuran
+      natural `gtk::Picture` = ukuran asli video), label waktu di bawahnya
+- [x] File audio dan pipeline yang gagal: hanya waktu yang tampil
+- [x] Tetap tampil saat seek bar di-drag
+- [ ] Coba di video panjang (film) dan 4K di laptop asli; cek terasa cukup cepat
 
 ## 2. Volume tersimpan setelah aplikasi ditutup ✅ (2026-12-17)
 
@@ -61,43 +57,42 @@ fontconfig yang serif.
 - [ ] Nanti (opsional): ukuran subtitle bisa diatur dari menu (Kecil/Sedang/Besar),
       disimpan di `settings.ini` yang sama dengan volume
 
-## 4. Menu klik kanan lebih lengkap
+## 4. Menu klik kanan lebih lengkap ✅ (2026-12-17)
 
-Sekarang isinya cuma Copy This Frame dan Copy Timestamp
-(`show_context_menu` di `src/window.rs`). Usulan susunan, dipisah per bagian
-dengan garis pemisah ala GNOME (`gio::Menu` per section). Semua usulan di bawah
-disetujui (2026-12-17).
+`show_context_menu` di `src/window.rs`, per bagian dengan garis pemisah:
+```
+Play / Pause                Space
+Fullscreen                  F            (hanya video)
+─────────────────────────────
+Copy Screenshot             Ctrl+C       (hanya video)
+Save Screenshot As…                      (hanya video)
+Copy Timestamp (0:04)       Shift+Ctrl+C
+─────────────────────────────
+Audio ▸                                  (kalau track audio > 1)
+Subtitles ▸  (Off, track, Load Subtitles from File…; hanya video)
+─────────────────────────────
+Playback Speed ▸  0.5× / 0.75× / Normal / 1.25× / 1.5× / 2×
+Loop (centang)
+─────────────────────────────
+Show in Files                            (hanya berkas lokal)
+Properties
+Open File…                  Ctrl+O
+```
 
-Bagian 1, pemutaran (aksinya sudah ada, tinggal dipasang):
-- [ ] Play / Pause (`win.play-pause`), label berganti sesuai status
-- [ ] Fullscreen / Leave Fullscreen (`win.toggle-fullscreen`)
-
-Bagian 2, salin & simpan:
-- [ ] Copy Screenshot (sudah ada, namanya diganti, lihat fitur 5)
-- [ ] **Save Screenshot As…** (baru): simpan frame jadi PNG lewat `gtk::FileDialog`, nama bawaan
-      `judul-1m17s.png` di folder Pictures. Pakai portal, jadi aman walau Flatpak cuma `host:ro`
-- [ ] Copy Timestamp (sudah ada)
-
-Bagian 3, track (aksinya sudah ada, sekarang cuma di tombol headerbar):
-- [ ] Submenu Audio ▸ (radio `win.audio-track`), hanya kalau track audio > 1
-- [ ] Submenu Subtitles ▸ (radio `win.subtitle-track` + Off) dan Load Subtitle File… (`win.load-subtitle`)
-
-Bagian 4, fitur baru:
-- [ ] **Playback Speed ▸** 0.5× / 0.75× / 1× / 1.25× / 1.5× / 2×: seek dengan `rate` di `playbin`,
-      plus `scaletempo` sebagai `audio-filter` supaya suara tidak jadi cempreng; reset ke 1× saat ganti file
-- [ ] **Loop** (centang): saat EOS, seek ke 0 dan lanjut putar
-
-Bagian 5, berkas:
-- [ ] **Show in Files** (baru): `gtk::FileLauncher::open_containing_folder`, lewat portal
-- [ ] **Properties** (baru): dialog Adwaita berisi nama file, ukuran, durasi, resolusi, fps,
-      codec video/audio, bitrate (dari caps dan tag GStreamer)
-- [ ] Open File… (`win.open`)
-
-Catatan:
-- [ ] File audio: sembunyikan item frame, Fullscreen dan Properties bagian video
-- [ ] Shortcut tampil di kanan item (atribut `accel`), seperti dua item yang sekarang
-- [ ] Jangan sampai terlalu panjang: kalau terasa penuh, Open File dan Fullscreen boleh dibuang
-      karena sudah ada di headerbar
+- [x] Save Screenshot As…: frame dan posisi saat klik kanan, nama bawaan `Judul 1m17s.png`
+      di folder Pictures, `gtk::FileDialog` (portal di Flatpak)
+- [x] Playback Speed: seek dengan `rate`; kecepatan dibawa semua seek berikutnya (termasuk loop dan
+      muat ulang subtitle), kembali ke Normal saat berkas baru dibuka; `scaletempo` sebagai
+      `audio-filter` supaya nada suara tidak berubah; OSD `Speed: 1.5×`
+- [x] Loop: saat EOS seek ke 0 dan lanjut putar; berlaku sampai dimatikan (tidak ter-reset per berkas)
+- [x] Show in Files: `gtk::FileLauncher::open_containing_folder`
+- [x] Properties (`src/properties.rs`): nama, folder, ukuran, durasi; video: resolusi, fps,
+      codec, bitrate; audio: codec, kanal, sample rate, bitrate. Baris yang tidak diketahui dilewati
+- [x] Masalah GTK: garis pemisah antar-bagian dibuat di idle sesudah model dipasang dan popover
+      tidak diukur ulang, jadi menu kurang 13 px per garis dan bagian bawahnya harus di-scroll.
+      Diatasi dengan `popup()` di idle berikutnya
+- [ ] Coba manual: simpan screenshot ke Pictures, Show in Files membuka Files dengan berkas terpilih,
+      suara di 1.5× / 2× (nada tetap)
 
 ## 5. Ganti nama "Copy This Frame" jadi "Copy Screenshot" ✅ (2026-12-17)
 
@@ -111,69 +106,46 @@ disetujui (2026-12-17). Nama aksi `win.copy-frame` di kode tetap.
 - [x] Metainfo: summary dan deskripsi
 - [ ] Saat rilis 0.3.0: ambil ulang `docs/screenshots/copied.png` (toastnya masih "Frame copied"),
       baru ganti caption screenshot di metainfo, dan tulis di catatan rilis
-- [ ] Menu baru ikut: `Save Screenshot As…` (bagian dari fitur 4)
+- [x] Menu baru ikut: `Save Screenshot As…` (bagian dari fitur 4)
 
-## 6. Panel kontrol bawah lebih ringkas, transparan saat fullscreen
+## 6. Panel kontrol bawah ringkas, transparan saat fullscreen ✅ (2026-12-17)
 
-Sekarang panel bawah dua baris (seek bar, lalu baris tombol), tingginya sekitar
-100 px, dan gayanya `Raised` (latar padat + bayangan), juga saat fullscreen.
-Title bar sudah terlihat transparan di fullscreen karena gayanya `Flat`.
-
-**Bentuk dipilih: gaya YouTube** (2026-12-17; opsi satu baris tidak dipakai).
-Tinggi ~56 px:
+Bentuk gaya YouTube (dipilih 2026-12-17). Tinggi panel ~68 px (sebelumnya ~100 px):
 ```
 ━━━━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-[▶][⏪][⏩] 0:00 / 13:02              [CC][🔊 ━━●][⛶]
+⏪ ▶ ⏩  0:08 / 0:20                     CC 🔊━━● ⛶
 ```
 
-- [ ] Susun ulang `controls` di `Window::new` (`src/window.rs`): seek bar selebar panel di atas,
-      lalu `CenterBox` satu baris: kiri play, ⏪, ⏩, label `0:00 / 13:02`; kanan CC, volume, fullscreen
-- [ ] Gabung `position_label` dan `duration_label` jadi satu label `posisi / durasi`
-- [ ] Seek bar tipis (~3 px) tanpa kenop, menebal (~5 px) dan kenop muncul saat di-hover
-      (CSS pada `scale trough` / `slider` dengan class `:hover`); area klik tetap cukup tinggi
-      supaya mudah diklik
-- [ ] Kecilkan tombol: hapus ukuran 46 px `.play-button` di `data/style.css`, pakai ukuran tombol flat biasa
-- [ ] Kurangi margin (`margin_top` 6, `margin_bottom` 10) dan spacing
-- [ ] Jendela sempit: pakai `adw::Breakpoint` untuk menyembunyikan slider volume (cukup tombol mute)
-      dan tombol ⏪/⏩, supaya seek bar tidak terlalu pendek
-- [ ] Popup preview hover (fitur 1) disesuaikan dengan posisi seek bar yang baru
+- [x] Seek bar selebar panel di atas, satu baris tombol flat di bawah; waktu `posisi / durasi`
+- [x] Tombol play di antara ⏪ dan ⏩ (permintaan user 2026-12-17)
+- [x] Seek bar 3 px tanpa kenop, 6 px dan kenop muncul saat disorot/diklik (`.seek-bar` di
+      `data/style.css`); ukuran kenop tetap, hanya opacity yang berubah, jadi posisi klik tidak bergeser
+- [x] Tombol play tidak lagi besar (`.play-button` dihapus); jarak tepi lewat padding CSS
+- [x] Jendela ≤ 520sp: tombol ⏪/⏩ dan slider volume disembunyikan (`adw::Breakpoint`)
+- [x] Fullscreen: bar bawah `Flat` + class `fullscreen` di toolbarview: gradien gelap dari bawah
+      (panel) dan dari atas (title bar); sembunyi otomatis tetap seperti dulu
+- [ ] Ambil ulang screenshot di `docs/screenshots/` saat rilis
 
-**Transparan saat fullscreen:**
-- [ ] Di `on_fullscreen_changed`: `set_bottom_bar_style(Flat)` saat fullscreen, kembali `Raised` saat keluar
-- [ ] Beri class CSS (mis. `.osd-bar`) saat fullscreen: gradien hitam transparan dari bawah ke atas
-      (`linear-gradient(to top, rgba(0,0,0,0.7), transparent)`), teks dan ikon putih, supaya tetap
-      terbaca di atas video yang terang
-- [ ] Samakan gradien di title bar (dari atas ke bawah) supaya judul juga terbaca di video terang
-- [ ] Tetap memakai sembunyi-otomatis yang sudah ada (`on_user_activity` / `schedule_hide_controls`)
-- [ ] Tes: video terang dan gelap, jendela lebar dan sempit, file audio (panel tidak berubah aneh)
-- [ ] Ambil ulang screenshot di `docs/screenshots/` dan metainfo
+## 7. Indikator di layar saat shortcut keyboard ditekan ✅ (2026-12-17)
 
-## 7. Indikator di layar saat shortcut keyboard ditekan
+`src/osd.rs`, di `gtk::Overlay` di atas video (di bawah toast), class `osd` Adwaita.
 
-Sekarang panah kiri/kanan dan atas/bawah langsung bekerja tanpa tanda apa pun
-di layar. Tambahkan indikator kecil (OSD) di atas video, lalu memudar sendiri.
+- [x] → / ← : `⏩ +5 s` / `⏪ −5 s`, dijumlahkan selama masih tampil (→ → → = `+15 s`)
+- [x] ↑ / ↓ / M : `🔊 55 %` / `Muted`, ikon sama dengan tombol volume
+- [x] MPRIS (`playerctl`, panel media GNOME): SetVolume dan Seek juga memunculkan indikator
+- [x] Klik tombol di panel tidak memunculkan indikator
+- [x] Tampil 0,8 detik lalu memudar (crossfade 150 ms); ditekan lagi = timer diulang
+- [x] Posisi di tengah video
+- [x] Dipakai juga oleh Playback Speed dan Loop on/off
+- [ ] Nanti (opsional): ganti track A / V lewat indikator ini, bukan toast
 
-Contoh tampilan:
-```
-→       ⏩ +5 s           ←       ⏪ −5 s
-↑ / ↓   🔊 75 %           M       🔇 Muted  /  🔊 75 %
-```
+## Test hook baru (`src/test_hook.rs`)
 
-- [ ] Bungkus area video dengan `gtk::Overlay`; indikator berupa kotak bulat gelap
-      transparan (class `osd` bawaan Adwaita) berisi ikon + teks
-- [ ] Posisi: seek di kiri/kanan tengah (sesuai arah), volume di tengah atas; atau semua di
-      tengah. Putuskan saat dicoba
-- [ ] Muncul ~0,8 detik lalu memudar (`gtk::Revealer` dengan transisi crossfade); kalau
-      ditekan lagi sebelum hilang, timer diulang
-- [ ] Tekan berulang dijumlahkan selama indikator masih tampil: → → → jadi `⏩ +15 s`
-- [ ] Sumber: shortcut keyboard (panah, M), dan sebaiknya juga media keys / MPRIS
-      (`Command::SetVolume`). Klik tombol di panel tidak perlu, karena hasilnya sudah terlihat
-- [ ] Volume tampil dalam persen sesuai posisi slider (skala kubik, sama dengan slider)
-- [ ] Nanti ikut dipakai fitur lain: Playback Speed (`1.5×`), ganti track audio/subtitle
-      (A / V, sekarang lewat toast), Loop on/off
-- [ ] Untuk file audio indikator tetap muncul di atas halaman audio
-- [ ] Tes: jendela biasa dan fullscreen, panel kontrol tampil dan tersembunyi
+`key:NAMA` (shortcut + OSD), `hover:PECAHAN` (pratinjau seek bar), `menu` (menu klik kanan),
+`snappop:NAMA` (simpan popover yang tampil).
 
-## Rilis
+## Rilis 1.0.0 (2026-12-17)
+- [x] Versi 1.0.0 (permintaan user), catatan rilis di metainfo
+- [x] Screenshot diambil ulang: player, preview, menu, audio, shortcuts (`snap` kini ikut
+      menggambar popover yang tampil; langkah `leave` menutupnya)
 - [ ] Tes di build Flatpak
-- [ ] Naikkan versi ke 0.3.0, catatan rilis di metainfo

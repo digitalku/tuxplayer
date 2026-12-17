@@ -1,6 +1,9 @@
 mod capture;
 mod mpris;
+mod osd;
 mod player;
+mod preview;
+mod properties;
 mod settings;
 mod test_hook;
 mod time;

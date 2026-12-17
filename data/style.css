@@ -3,15 +3,85 @@
   background-color: black;
 }
 
-/* Tombol play/pause lebih besar dari tombol lain. */
-.play-button {
-  min-width: 46px;
-  min-height: 46px;
-  -gtk-icon-size: 22px;
-}
-
 /* Garis aksen saat berkas diseret ke atas jendela. */
 toolbarview:drop(active) {
   outline: 3px solid @accent_color;
   outline-offset: -3px;
+}
+
+/* ── Bar kontrol bawah (gaya YouTube) ─────────────────────────────── */
+
+.player-controls {
+  padding: 2px 10px 6px;
+}
+
+/* Seek bar selebar panel: garis tipis tanpa kenop, menebal dan kenopnya
+   muncul saat disorot. Padding vertikal menjaga area klik tetap tinggi;
+   ukuran kenop tetap (hanya opacity yang berubah) supaya tata letak dan
+   posisi klik tidak bergeser. */
+scale.seek-bar {
+  padding: 8px 4px;
+}
+
+scale.seek-bar > trough {
+  min-height: 3px;
+  transition: min-height 100ms ease-out;
+}
+
+scale.seek-bar:hover > trough,
+scale.seek-bar:active > trough {
+  min-height: 6px;
+}
+
+scale.seek-bar > trough > slider {
+  min-width: 14px;
+  min-height: 14px;
+  margin: -7px;
+  opacity: 0;
+  box-shadow: none;
+  transition: opacity 100ms ease-out;
+}
+
+scale.seek-bar:hover > trough > slider,
+scale.seek-bar:active > trough > slider {
+  opacity: 1;
+}
+
+/* ── Layar penuh: bar melayang transparan di atas video ───────────── */
+
+/* Gradien gelap dari tepi layar supaya teks dan ikon tetap terbaca di
+   atas video yang terang. Padding atas/bawah tambahan memberi ruang
+   gradien untuk memudar. */
+toolbarview.fullscreen .player-controls {
+  padding-top: 40px;
+  background-image: linear-gradient(to top, alpha(black, 0.75), alpha(black, 0.4) 60%, transparent);
+  color: white;
+}
+
+toolbarview.fullscreen headerbar {
+  padding-bottom: 24px;
+  background-image: linear-gradient(to bottom, alpha(black, 0.7), transparent);
+  box-shadow: none;
+  color: white;
+}
+
+/* ── Pratinjau saat mouse di atas seek bar ────────────────────────── */
+
+popover.seek-preview > contents {
+  padding: 4px;
+  border-radius: 12px;
+}
+
+.seek-preview-frame {
+  background-color: black;
+  border-radius: 8px;
+}
+
+/* ── Indikator di layar (shortcut keyboard) ───────────────────────── */
+
+.key-osd {
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 1.25em;
+  font-weight: bold;
 }

@@ -8,14 +8,20 @@ libadwaita), written in Rust on top of GStreamer.
 - Plays video and audio. Open a file with the button, Ctrl+O, by dropping it
   on the window, or with `tuxplayer file.mkv`.
 - Back and forward 5 seconds, volume, mute, fullscreen (the controls hide
-  by themselves).
+  by themselves). Keys show what they did on the video, such as `+15 s` or
+  `55 %`. The volume is remembered for next time.
+- Hover the position bar to see a small preview of the video at that point.
 - Right-click the video:
   - **Copy Screenshot**: the video picture on screen, at the video's own
     resolution and without the player's controls, on the clipboard (Ctrl+C).
+    **Save Screenshot As…** saves it as a PNG.
   - **Copy Timestamp**: the minutes and seconds at that point, e.g. `12:34`
     (Ctrl+Shift+C).
+  - Audio and subtitle track, **Playback Speed** (0.5× to 2×, the voice keeps
+    its pitch), **Loop**, **Show in Files** and **Properties** (resolution,
+    codecs, bitrate).
 - Choose the audio and subtitle track (the subtitles button at the bottom
-  left, or A / V). Subtitles beside the video (`film.srt`, `film.en.srt`,
+  right, or A / V). Subtitles beside the video (`film.srt`, `film.en.srt`,
   ...) load by themselves, and others can be loaded from a file (`.srt`,
   `.ass`, `.ssa`, `.vtt`, `.sub`).
 - MPRIS: shows up in GNOME's media controls and works with the keyboard's

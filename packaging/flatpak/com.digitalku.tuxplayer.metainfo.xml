@@ -15,8 +15,11 @@
       controls out of the way in full screen.
     </p>
     <ul>
-      <li>Right-click a video to copy a screenshot of it, without the player's controls, or its timestamp, such as 12:34</li>
-      <li>Skip five seconds back or forward with the arrow keys</li>
+      <li>Right-click a video to copy or save a screenshot of it, without the player's controls, or to copy its timestamp, such as 12:34</li>
+      <li>Hover the position bar to see a small preview of that moment</li>
+      <li>Skip five seconds back or forward with the arrow keys, and see on the video how far you went</li>
+      <li>Play faster or slower, from 0.5× to 2×, with voices at their own pitch, or play a file on a loop</li>
+      <li>See a file's resolution, codecs and bitrate under Properties</li>
       <li>Choose the audio track and the subtitles, and load subtitles from a file</li>
       <li>Subtitles beside the video, such as film.srt or film.en.srt, are loaded by themselves</li>
       <li>GNOME's media controls and your keyboard's media keys work with it</li>
@@ -32,19 +35,23 @@
   <screenshots>
     <screenshot type="default">
       <caption>A video with its subtitles, paused</caption>
-      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.2.0/player.png</image>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/1.0.0/player.png</image>
     </screenshot>
     <screenshot>
-      <caption>The frame on screen copied to the clipboard as a picture</caption>
-      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.2.0/copied.png</image>
+      <caption>A preview of a later moment, shown while hovering the position bar</caption>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/1.0.0/preview.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The menu of a right-click on the video</caption>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/1.0.0/menu.png</image>
     </screenshot>
     <screenshot>
       <caption>A song, with its title and artist</caption>
-      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.2.0/audio.png</image>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/1.0.0/audio.png</image>
     </screenshot>
     <screenshot>
       <caption>The keyboard shortcuts</caption>
-      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/0.2.0/shortcuts.png</image>
+      <image type="source" width="1100" height="760">https://flatpak.digitalku.com/screenshots/com.digitalku.tuxplayer/1.0.0/shortcuts.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
@@ -56,6 +63,19 @@
     <control>pointing</control>
   </supports>
   <releases>
+    <release version="1.0.0" date="2026-12-17">
+      <description>
+        <p>A slimmer player that does more.</p>
+        <ul>
+          <li>Hovering the position bar shows a small preview of that moment.</li>
+          <li>The controls sit in one slim bar under the position bar, and over the video in full screen.</li>
+          <li>The arrow keys, volume keys and mute show what they did on the video, such as +15 s or 55 %.</li>
+          <li>The volume is remembered for the next time.</li>
+          <li>Subtitles are in a clearer, slightly bigger typeface.</li>
+          <li>The right-click menu can save a screenshot as a file, change the playback speed, loop, show the file in Files and show its properties. Copy This Frame is now Copy Screenshot.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-14">
       <description>
         <p>TuxPlayer is now in English.</p>

@@ -10,9 +10,12 @@ use gtk::{gdk, gio, glib};
 
 use crate::capture;
 use crate::mpris::{self, Mpris};
+use crate::osd::Osd;
 use crate::player::{Player, PlayerEvent};
+use crate::preview::Preview;
 use crate::settings;
-use crate::time::format_time;
+use crate::properties;
+use crate::time::{format_time, format_time_for_file};
 use crate::tracks;
 
 /// Selama jeda ini setelah user menggeser seek bar, timer tidak menimpa
@@ -48,6 +51,19 @@ const MEDIA_ACTIONS: &[&str] = &[
     "subtitle-track",
     "cycle-audio",
     "cycle-subtitle",
+    "playback-speed",
+    "loop",
+    "properties",
+];
+
+/// Pilihan Playback Speed (persen) dan labelnya di menu.
+const SPEEDS: &[(i32, &str)] = &[
+    (50, "0.5×"),
+    (75, "0.75×"),
+    (100, "Normal"),
+    (125, "1.25×"),
+    (150, "1.5×"),
+    (200, "2×"),
 ];
 
 /// Shortcut salin. Ditampilkan juga di menu klik kanan; accel-nya sendiri
@@ -169,11 +185,13 @@ pub struct Window {
     stack: gtk::Stack,
     audio_page: adw::StatusPage,
     context_menu: gtk::PopoverMenu,
+    osd: Osd,
 
     controls: gtk::Box,
     play_button: gtk::Button,
     tracks_button: gtk::MenuButton,
     seek: gtk::Scale,
+    preview: Preview,
     position_label: gtk::Label,
     duration_label: gtk::Label,
     mute_button: gtk::Button,
@@ -191,6 +209,8 @@ pub struct Window {
     /// Frame yang dibekukan saat klik kanan, supaya "Copy Screenshot"
     /// menyalin frame saat itu, bukan frame saat item menu diklik.
     context_frame: RefCell<Option<gdk::Texture>>,
+    /// Posisi saat klik kanan, untuk nama berkas Save Screenshot As….
+    context_position: Cell<Option<Duration>>,
     /// Label track untuk menu dan notifikasi.
     audio_labels: RefCell<Vec<String>>,
     text_labels: RefCell<Vec<String>>,
@@ -273,8 +293,14 @@ impl Window {
         stack.add_named(&video, Some("video"));
         stack.add_named(&audio_page, Some("audio"));
 
+        // Indikator shortcut melayang di atas video, di bawah toast.
+        let osd = Osd::new();
+        let video_overlay = gtk::Overlay::new();
+        video_overlay.set_child(Some(&stack));
+        video_overlay.add_overlay(osd.widget());
+
         let toasts = adw::ToastOverlay::new();
-        toasts.set_child(Some(&stack));
+        toasts.set_child(Some(&video_overlay));
 
         // Isi menu klik kanan dibuat ulang setiap kali dibuka.
         let context_menu = gtk::PopoverMenu::from_model(None::<&gio::MenuModel>);
@@ -282,68 +308,49 @@ impl Window {
         context_menu.set_halign(gtk::Align::Start);
         context_menu.set_parent(&stack);
 
-        // ── Bar kontrol ──────────────────────────────────────────────
-        let position_label = time_label(1.0);
-        let duration_label = time_label(0.0);
+        // ── Bar kontrol (gaya YouTube) ───────────────────────────────
+        //   ━━━━━━━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //   ⏪ ▶ ⏩  0:08 / 13:02                           CC 🔊━━● ⛶
         let seek = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 1.0);
         seek.set_hexpand(true);
         seek.set_draw_value(false);
         seek.set_focus_on_click(false);
-        seek.set_tooltip_text(Some("Position"));
+        seek.add_css_class("seek-bar");
+        let preview = Preview::new(&seek)?;
 
-        let seek_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        seek_row.append(&position_label);
-        seek_row.append(&seek);
-        seek_row.append(&duration_label);
-
-        let back_button = control_button(
-            "media-seek-backward-symbolic",
-            "Back 5 Seconds (←)",
-            "win.seek-backward",
-        );
         let play_button = control_button(
             "media-playback-start-symbolic",
             "Play (Space)",
             "win.play-pause",
         );
-        play_button.add_css_class("play-button");
+        let back_button = control_button(
+            "media-seek-backward-symbolic",
+            "Back 5 Seconds (←)",
+            "win.seek-backward",
+        );
         let forward_button = control_button(
             "media-seek-forward-symbolic",
             "Forward 5 Seconds (→)",
             "win.seek-forward",
         );
 
-        let transport = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        transport.append(&back_button);
-        transport.append(&play_button);
-        transport.append(&forward_button);
+        let position_label = time_label();
+        let duration_label = time_label();
+        duration_label.add_css_class("dim-label");
+        let time_separator = time_label();
+        time_separator.set_label("/");
+        time_separator.add_css_class("dim-label");
+        let time_box = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        time_box.set_margin_start(6);
+        time_box.append(&position_label);
+        time_box.append(&time_separator);
+        time_box.append(&duration_label);
 
-        let mute_button = control_button(
-            "audio-volume-high-symbolic",
-            "Mute (M)",
-            "win.toggle-mute",
-        );
-        mute_button.add_css_class("flat");
-        let volume = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, VOLUME_STEP);
-        // Volume terakhir dari sesi sebelumnya (bawaan: penuh).
-        volume.set_value(settings::volume().unwrap_or(1.0));
-        player.set_volume(volume.value());
-        volume.set_draw_value(false);
-        volume.set_focus_on_click(false);
-        volume.set_width_request(110);
-        volume.set_tooltip_text(Some("Volume (↑/↓)"));
-
-        let fullscreen_button = control_button(
-            "view-fullscreen-symbolic",
-            "Fullscreen (F)",
-            "win.toggle-fullscreen",
-        );
-        fullscreen_button.add_css_class("flat");
-
-        let end_box = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-        end_box.append(&mute_button);
-        end_box.append(&volume);
-        end_box.append(&fullscreen_button);
+        let start_box = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        start_box.append(&back_button);
+        start_box.append(&play_button);
+        start_box.append(&forward_button);
+        start_box.append(&time_box);
 
         let tracks_button = gtk::MenuButton::builder()
             .icon_name("media-view-subtitles-symbolic")
@@ -351,22 +358,43 @@ impl Window {
             .css_classes(["flat", "circular"])
             .focus_on_click(false)
             .build();
+        let mute_button = control_button(
+            "audio-volume-high-symbolic",
+            "Mute (M)",
+            "win.toggle-mute",
+        );
+        let volume = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, VOLUME_STEP);
+        // Volume terakhir dari sesi sebelumnya (bawaan: penuh).
+        volume.set_value(settings::volume().unwrap_or(1.0));
+        player.set_volume(volume.value());
+        volume.set_draw_value(false);
+        volume.set_focus_on_click(false);
+        volume.set_width_request(90);
+        volume.set_tooltip_text(Some("Volume (↑/↓)"));
+        let fullscreen_button = control_button(
+            "view-fullscreen-symbolic",
+            "Fullscreen (F)",
+            "win.toggle-fullscreen",
+        );
+
+        let end_box = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        end_box.append(&tracks_button);
+        end_box.append(&mute_button);
+        end_box.append(&volume);
+        end_box.append(&fullscreen_button);
 
         let buttons_row = gtk::CenterBox::new();
-        buttons_row.set_start_widget(Some(&tracks_button));
-        buttons_row.set_center_widget(Some(&transport));
+        buttons_row.set_start_widget(Some(&start_box));
         buttons_row.set_end_widget(Some(&end_box));
 
+        // Jarak tepi lewat padding CSS (`.player-controls`), bukan margin,
+        // supaya latar gradien di layar penuh menutup sampai tepi.
         let controls = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
-            .spacing(4)
-            .margin_top(6)
-            .margin_bottom(10)
-            .margin_start(12)
-            .margin_end(12)
+            .css_classes(["player-controls"])
             .sensitive(false)
             .build();
-        controls.append(&seek_row);
+        controls.append(&seek);
         controls.append(&buttons_row);
 
         let bar_hover = [
@@ -394,6 +422,19 @@ impl Window {
             .build();
         GtkWindowExt::set_focus(&window, Some(&stack));
 
+        // Jendela sempit: sisakan tempat untuk seek bar dan waktu.
+        let narrow = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse("max-width: 520sp").expect("valid condition"),
+        );
+        for widget in [
+            back_button.upcast_ref::<gtk::Widget>(),
+            forward_button.upcast_ref(),
+            volume.upcast_ref(),
+        ] {
+            narrow.add_setter(widget, "visible", Some(&false.to_value()));
+        }
+        window.add_breakpoint(narrow);
+
         let this = Rc::new_cyclic(|weak_self| Self {
             weak_self: weak_self.clone(),
             window,
@@ -405,10 +446,12 @@ impl Window {
             stack,
             audio_page,
             context_menu,
+            osd,
             controls,
             play_button,
             tracks_button,
             seek,
+            preview,
             position_label,
             duration_label,
             mute_button,
@@ -419,6 +462,7 @@ impl Window {
             track_number: Cell::new(0),
             mpris: RefCell::default(),
             context_frame: RefCell::default(),
+            context_position: Cell::new(None),
             audio_labels: RefCell::default(),
             text_labels: RefCell::default(),
             external_subtitle: RefCell::default(),
@@ -520,6 +564,39 @@ impl Window {
         self.add_param_action("copy-timestamp", glib::VariantTy::INT64, |this, v| {
             this.copy_timestamp(v.get::<i64>().unwrap_or(-1));
         });
+        self.add_action("save-screenshot", |this| this.show_save_screenshot_dialog());
+        self.add_action("show-in-files", |this| this.show_in_files());
+        self.add_action("properties", |this| this.show_properties());
+
+        // Persen: 100 = normal. Kembali ke 100 saat berkas baru dibuka.
+        self.add_stateful_action("playback-speed", 100, |this, percent| {
+            this.player.set_rate(f64::from(percent) / 100.0);
+            let label = SPEEDS
+                .iter()
+                .find(|(p, _)| *p == percent)
+                .map_or("", |(_, label)| label);
+            this.osd.show(None, &format!("Speed: {label}"));
+        });
+
+        // Putar ulang dari awal begitu selesai (centang di menu klik kanan).
+        let looping = gio::SimpleAction::new_stateful("loop", None, &false.to_variant());
+        let weak = Rc::downgrade(self);
+        looping.connect_activate(move |action, _| {
+            let on = !action.state().and_then(|v| v.get::<bool>()).unwrap_or(false);
+            action.set_state(&on.to_variant());
+            if let Some(this) = weak.upgrade() {
+                this.osd.show(None, if on { "Loop on" } else { "Loop off" });
+            }
+        });
+        self.window.add_action(&looping);
+    }
+
+    fn is_looping(&self) -> bool {
+        self.window
+            .lookup_action("loop")
+            .and_then(|a| a.state())
+            .and_then(|v| v.get::<bool>())
+            .unwrap_or(false)
     }
 
     /// Aksi radio bernilai `i32` untuk item menu pilihan track. State-nya
@@ -574,7 +651,9 @@ impl Window {
         }
         if !enabled {
             self.set_action_enabled("copy-frame", false);
+            self.set_action_enabled("save-screenshot", false);
             self.set_action_enabled("load-subtitle", false);
+            self.set_action_enabled("show-in-files", false);
         }
     }
 
@@ -602,7 +681,10 @@ impl Window {
                     return glib::Propagation::Proceed;
                 }
                 match WidgetExt::activate_action(&this.window, action, None) {
-                    Ok(()) => glib::Propagation::Stop,
+                    Ok(()) => {
+                        this.show_shortcut_osd(action);
+                        glib::Propagation::Stop
+                    }
                     Err(_) => glib::Propagation::Proceed,
                 }
             });
@@ -632,6 +714,22 @@ impl Window {
             }
             glib::Propagation::Proceed
         });
+
+        // Pratinjau frame saat mouse di atas seek bar.
+        let seek_hover = gtk::EventControllerMotion::new();
+        let weak = Rc::downgrade(self);
+        seek_hover.connect_motion(move |_, x, _| {
+            if let Some(this) = weak.upgrade() {
+                this.show_seek_preview(x);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        seek_hover.connect_leave(move |_| {
+            if let Some(this) = weak.upgrade() {
+                this.preview.hide();
+            }
+        });
+        self.seek.add_controller(seek_hover);
 
         let weak = Rc::downgrade(self);
         self.volume.connect_value_changed(move |scale| {
@@ -700,6 +798,7 @@ impl Window {
                 this.player.stop();
                 this.save_settings_now();
                 this.context_menu.unparent();
+                this.preview.unparent();
                 // Lepas nama D-Bus sekarang supaya hilang dari panel media.
                 this.mpris.take();
             }
@@ -808,6 +907,33 @@ impl Window {
         self.mpris_seeked(target);
     }
 
+    /// Waktu di titik `x` seek bar (dihitung dari area trough, sama seperti
+    /// saat seek bar diklik), atau `None` kalau tidak bisa di-seek.
+    fn seek_position_at(&self, x: f64) -> Option<Duration> {
+        if !self.has_media() || !self.seek.is_sensitive() {
+            return None;
+        }
+        let trough = self.seek.range_rect();
+        if trough.width() <= 0 {
+            return None;
+        }
+        let fraction = ((x - f64::from(trough.x())) / f64::from(trough.width())).clamp(0.0, 1.0);
+        let adjustment = self.seek.adjustment();
+        let seconds = adjustment.lower() + fraction * (adjustment.upper() - adjustment.lower());
+        Some(Duration::from_secs_f64(seconds.max(0.0)))
+    }
+
+    fn show_seek_preview(&self, x: f64) {
+        match self.seek_position_at(x) {
+            Some(position) => {
+                let has_video = self.media.borrow().has_video;
+                let duration = Duration::from_secs_f64(self.seek.adjustment().upper().max(0.0));
+                self.preview.show(x, position, duration, has_video);
+            }
+            None => self.preview.hide(),
+        }
+    }
+
     fn schedule_save_volume(&self) {
         if let Some(source) = self.save_volume.take() {
             source.remove();
@@ -831,6 +957,30 @@ impl Window {
         }
     }
 
+    // ── Indikator di layar ───────────────────────────────────────────
+
+    /// Shortcut keyboard baru saja dijalankan: tampilkan hasilnya di atas
+    /// video. Klik tombol di panel tidak perlu, hasilnya sudah terlihat.
+    fn show_shortcut_osd(&self, action: &str) {
+        let step = SEEK_STEP.as_secs() as i64;
+        match action {
+            "win.seek-forward" if self.has_media() => self.osd.show_seek(step),
+            "win.seek-backward" if self.has_media() => self.osd.show_seek(-step),
+            "win.volume-up" | "win.volume-down" | "win.toggle-mute" => self.show_volume_osd(),
+            _ => {}
+        }
+    }
+
+    fn show_volume_osd(&self) {
+        let (icon, muted) = self.volume_icon();
+        let text = if muted {
+            "Muted".to_owned()
+        } else {
+            format!("{:.0} %", self.volume.value() * 100.0)
+        };
+        self.osd.show(Some(icon), &text);
+    }
+
     fn change_volume(&self, delta: f64) {
         // `value-changed` di slider yang meneruskan ke player.
         self.volume.set_value((self.volume.value() + delta).clamp(0.0, 1.0));
@@ -844,6 +994,18 @@ impl Window {
         // Di layar penuh video memenuhi layar; bar melayang di atasnya.
         self.toolbar.set_extend_content_to_top_edge(fullscreen);
         self.toolbar.set_extend_content_to_bottom_edge(fullscreen);
+        // Bar transparan dengan gradien gelap (lihat `.fullscreen` di
+        // style.css), supaya video tetap terlihat di belakangnya.
+        self.toolbar.set_bottom_bar_style(if fullscreen {
+            adw::ToolbarStyle::Flat
+        } else {
+            adw::ToolbarStyle::Raised
+        });
+        if fullscreen {
+            self.toolbar.add_css_class("fullscreen");
+        } else {
+            self.toolbar.remove_css_class("fullscreen");
+        }
 
         let (icon, tooltip) = if fullscreen {
             ("view-restore-symbolic", "Leave Fullscreen (F)")
@@ -1015,28 +1177,161 @@ impl Window {
         let Some(position) = self.current_position() else { return };
 
         let frame = self.capture_frame();
-        let has_frame = frame.is_some();
+        let has_video = frame.is_some();
         self.context_frame.replace(frame);
+        self.context_position.set(Some(position));
 
         let menu = gio::Menu::new();
-        // Item frame tidak muncul untuk berkas audio.
-        if has_frame {
-            let item = gio::MenuItem::new(Some("Copy Screenshot"), None);
+
+        // Putar & tampilan.
+        let section = gio::Menu::new();
+        let play_label = if self.player.is_playing() { "Pause" } else { "Play" };
+        section.append_item(&menu_item(play_label, "win.play-pause", Some("space")));
+        if has_video {
+            let label = if self.window.is_fullscreen() {
+                "Leave Fullscreen"
+            } else {
+                "Fullscreen"
+            };
+            section.append_item(&menu_item(label, "win.toggle-fullscreen", Some("f")));
+        }
+        menu.append_section(None, &section);
+
+        // Salin & simpan. Item gambar tidak muncul untuk berkas audio.
+        let section = gio::Menu::new();
+        if has_video {
+            let item = menu_item("Copy Screenshot", "win.copy-frame", Some(COPY_FRAME_ACCEL));
             item.set_action_and_target_value(Some("win.copy-frame"), Some(&true.to_variant()));
-            item.set_attribute_value("accel", Some(&COPY_FRAME_ACCEL.to_variant()));
-            menu.append_item(&item);
+            section.append_item(&item);
+            section.append_item(&menu_item("Save Screenshot As…", "win.save-screenshot", None));
         }
         let label = format!("Copy Timestamp ({})", format_time(position));
-        let item = gio::MenuItem::new(Some(&label), None);
+        let item = menu_item(&label, "win.copy-timestamp", Some(COPY_TIMESTAMP_ACCEL));
         let millis = i64::try_from(position.as_millis()).unwrap_or(i64::MAX);
         item.set_action_and_target_value(Some("win.copy-timestamp"), Some(&millis.to_variant()));
-        item.set_attribute_value("accel", Some(&COPY_TIMESTAMP_ACCEL.to_variant()));
-        menu.append_item(&item);
+        section.append_item(&item);
+        menu.append_section(None, &section);
+
+        // Track: sama dengan tombol subtitle di panel bawah.
+        let section = gio::Menu::new();
+        let audio = self.audio_labels.borrow();
+        if audio.len() > 1 {
+            section.append_submenu(Some("Audio"), &radio_section("win.audio-track", &audio, None));
+        }
+        if has_video {
+            let subtitles =
+                radio_section("win.subtitle-track", &self.text_labels.borrow(), Some("Off"));
+            let load = gio::Menu::new();
+            load.append(Some("Load Subtitles from File…"), Some("win.load-subtitle"));
+            subtitles.append_section(None, &load);
+            section.append_submenu(Some("Subtitles"), &subtitles);
+        }
+        if section.n_items() > 0 {
+            menu.append_section(None, &section);
+        }
+
+        // Cara putar.
+        let section = gio::Menu::new();
+        let speeds = gio::Menu::new();
+        for &(percent, label) in SPEEDS {
+            let item = gio::MenuItem::new(Some(label), None);
+            item.set_action_and_target_value(Some("win.playback-speed"), Some(&percent.to_variant()));
+            speeds.append_item(&item);
+        }
+        section.append_submenu(Some("Playback Speed"), &speeds);
+        section.append(Some("Loop"), Some("win.loop"));
+        menu.append_section(None, &section);
+
+        // Berkas.
+        let section = gio::Menu::new();
+        section.append(Some("Show in Files"), Some("win.show-in-files"));
+        section.append(Some("Properties"), Some("win.properties"));
+        section.append_item(&menu_item("Open File…", "win.open", Some("<Control>o")));
+        menu.append_section(None, &section);
 
         self.context_menu.set_menu_model(Some(&menu));
         self.context_menu
             .set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
-        self.context_menu.popup();
+        // GTK menambahkan garis pemisah antar-bagian di idle sesudah model
+        // dipasang, dan tidak mengukur ulang popover yang sudah tampil: kalau
+        // langsung `popup()`, menu kurang tinggi 13 px per garis dan bagian
+        // bawahnya harus di-scroll. Jadi tampilkan sesudah idle itu.
+        let context_menu = self.context_menu.clone();
+        glib::idle_add_local_once(move || context_menu.popup());
+    }
+
+    fn show_save_screenshot_dialog(self: &Rc<Self>) {
+        // Frame dan posisi saat klik kanan, bukan saat item menu diklik.
+        let position = self
+            .context_position
+            .take()
+            .or_else(|| self.current_position())
+            .unwrap_or_default();
+        let Some(texture) = self.context_frame.take().or_else(|| self.capture_frame()) else {
+            self.notify("There is no video to take a screenshot of");
+            return;
+        };
+
+        let stem = {
+            let media = self.media.borrow();
+            std::path::Path::new(&media.file_name)
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "Screenshot".to_owned())
+        };
+        let dialog = gtk::FileDialog::builder()
+            .title("Save Screenshot")
+            .modal(true)
+            .initial_name(format!("{stem} {}.png", format_time_for_file(position)))
+            .build();
+        if let Some(pictures) = glib::user_special_dir(glib::UserDirectory::Pictures) {
+            dialog.set_initial_folder(Some(&gio::File::for_path(pictures)));
+        }
+
+        let weak = Rc::downgrade(self);
+        dialog.save(Some(&self.window), gio::Cancellable::NONE, move |result| {
+            // Error di sini biasanya berarti user menekan "Batal".
+            let (Ok(file), Some(this)) = (result, weak.upgrade()) else { return };
+            let bytes = texture.save_to_png_bytes();
+            let saved = file.replace_contents(
+                &bytes,
+                None,
+                false,
+                gio::FileCreateFlags::REPLACE_DESTINATION,
+                gio::Cancellable::NONE,
+            );
+            let name = file
+                .basename()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            match saved {
+                Ok(_) => this.notify(&format!("Screenshot saved as {name}")),
+                Err(err) => this.notify(&format!("Could not save {name}: {}", err.message())),
+            }
+        });
+    }
+
+    fn show_in_files(self: &Rc<Self>) {
+        let file = gio::File::for_uri(&self.media.borrow().uri);
+        let weak = Rc::downgrade(self);
+        gtk::FileLauncher::new(Some(&file)).open_containing_folder(
+            Some(&self.window),
+            gio::Cancellable::NONE,
+            move |result| {
+                if let (Err(err), Some(this)) = (result, weak.upgrade()) {
+                    this.notify(&format!("Could not open the folder: {}", err.message()));
+                }
+            },
+        );
+    }
+
+    fn show_properties(&self) {
+        let (uri, has_video) = {
+            let media = self.media.borrow();
+            (media.uri.clone(), media.has_video)
+        };
+        properties::dialog(&self.player, &gio::File::for_uri(&uri), has_video)
+            .present(Some(&self.window));
     }
 
     /// Frame yang sedang tampil, dalam resolusi asli video.
@@ -1137,10 +1432,15 @@ impl Window {
         self.controls.set_sensitive(true);
         self.set_media_actions_enabled(true);
         self.set_action_enabled("copy-frame", false);
+        self.set_action_enabled("save-screenshot", false);
         self.set_action_enabled("load-subtitle", false);
+        // Hanya berkas lokal yang punya folder untuk dibuka.
+        self.set_action_enabled("show-in-files", file.path().is_some());
+        self.set_action_state("playback-speed", 100);
         self.context_frame.take();
         self.tracks_button.set_menu_model(None::<&gio::MenuModel>);
         self.stack.set_visible_child_name("video");
+        self.preview.set_uri(Some(&file.uri()));
 
         // Subtitle dengan nama sama di folder yang sama ikut dimuat.
         let subtitle = file.path().and_then(|path| tracks::find_subtitle(&path));
@@ -1183,6 +1483,7 @@ impl Window {
                 let has_video = self.player.has_video();
                 self.media.borrow_mut().has_video = has_video;
                 self.set_action_enabled("copy-frame", has_video);
+                self.set_action_enabled("save-screenshot", has_video);
                 self.set_action_enabled("load-subtitle", has_video);
                 self.refresh_tracks();
                 self.update_title();
@@ -1211,9 +1512,15 @@ impl Window {
                 self.update_title();
             }
             PlayerEvent::EndOfStream => {
-                // Berhenti di awal, siap diputar ulang dengan tombol play.
-                self.player.pause();
-                self.player.seek(Duration::ZERO, true);
+                // Loop: langsung dari awal lagi. Selain itu berhenti di
+                // awal, siap diputar ulang dengan tombol play.
+                if self.is_looping() {
+                    self.player.seek(Duration::ZERO, true);
+                    self.player.play();
+                } else {
+                    self.player.pause();
+                    self.player.seek(Duration::ZERO, true);
+                }
                 self.mpris_seeked(Duration::ZERO);
             }
             PlayerEvent::Error(message) => {
@@ -1221,6 +1528,7 @@ impl Window {
                 let first_line = message.lines().next().unwrap_or("The media could not be played");
                 self.toasts.add_toast(adw::Toast::new(first_line));
                 self.player.stop();
+                self.preview.set_uri(None);
                 self.controls.set_sensitive(false);
                 self.set_media_actions_enabled(false);
                 self.stack.set_visible_child_name("empty");
@@ -1232,6 +1540,39 @@ impl Window {
 
     pub(crate) fn test_seek(&self, position: Duration) {
         self.seek_to(position);
+    }
+
+    /// Seolah mouse di atas seek bar pada `fraction` (0.0–1.0) lebarnya.
+    pub(crate) fn test_hover_seek(&self, fraction: f64) {
+        let trough = self.seek.range_rect();
+        let x = f64::from(trough.x()) + fraction.clamp(0.0, 1.0) * f64::from(trough.width());
+        self.show_seek_preview(x);
+    }
+
+    pub(crate) fn test_context_menu(&self) {
+        let (w, h) = (self.stack.width(), self.stack.height());
+        self.show_context_menu(f64::from(w) / 3.0, f64::from(h) / 6.0);
+    }
+
+    /// Tutup pratinjau seek bar dan menu klik kanan.
+    pub(crate) fn test_close_popovers(&self) {
+        self.preview.hide();
+        self.context_menu.popdown();
+    }
+
+    /// Popover yang sedang tampil (pratinjau atau menu klik kanan).
+    pub(crate) fn test_visible_popover(&self) -> Option<gtk::Popover> {
+        [self.preview.popover(), self.context_menu.upcast_ref()]
+            .into_iter()
+            .find(|p| p.is_visible())
+            .cloned()
+    }
+
+    pub(crate) fn test_shortcut(&self, action: &str) {
+        match WidgetExt::activate_action(&self.window, action, None) {
+            Ok(()) => self.show_shortcut_osd(action),
+            Err(err) => eprintln!("tuxplayer: shortcut {action} failed: {err}"),
+        }
     }
 
     pub(crate) fn test_set_playing(&self, playing: bool) {
@@ -1318,7 +1659,8 @@ impl Window {
         }
     }
 
-    fn update_volume_icon(&self) {
+    /// Ikon volume sekarang, dan apakah suaranya mati.
+    fn volume_icon(&self) -> (&'static str, bool) {
         let value = self.volume.value();
         let muted = self.player.is_muted() || value <= 0.0;
         let icon = if muted {
@@ -1330,6 +1672,11 @@ impl Window {
         } else {
             "audio-volume-high-symbolic"
         };
+        (icon, muted)
+    }
+
+    fn update_volume_icon(&self) {
+        let (icon, muted) = self.volume_icon();
         self.mute_button.set_icon_name(icon);
         self.mute_button.set_tooltip_text(Some(if muted {
             "Unmute (M)"
@@ -1359,24 +1706,31 @@ fn radio_section(action: &str, labels: &[String], off_label: Option<&str>) -> gi
     section
 }
 
+/// Item menu dengan shortcut-nya ditampilkan di kanan.
+fn menu_item(label: &str, action: &str, accel: Option<&str>) -> gio::MenuItem {
+    let item = gio::MenuItem::new(Some(label), Some(action));
+    if let Some(accel) = accel {
+        item.set_attribute_value("accel", Some(&accel.to_variant()));
+    }
+    item
+}
+
 fn control_button(icon: &str, tooltip: &str, action: &str) -> gtk::Button {
     gtk::Button::builder()
         .icon_name(icon)
         .tooltip_text(tooltip)
         .action_name(action)
-        .css_classes(["circular"])
+        .css_classes(["flat", "circular"])
         // Klik tidak memindahkan fokus, supaya spasi/panah tetap jadi
         // shortcut player, bukan "tekan tombol terakhir yang diklik".
         .focus_on_click(false)
         .build()
 }
 
-fn time_label(xalign: f32) -> gtk::Label {
+fn time_label() -> gtk::Label {
     gtk::Label::builder()
         .label("0:00")
-        .xalign(xalign)
-        .width_chars(7)
-        .css_classes(["numeric", "dim-label"])
+        .css_classes(["numeric", "caption-heading"])
         .build()
 }
 
@@ -1430,6 +1784,7 @@ impl mpris::Provider for Window {
                 self.seek_to(Duration::ZERO);
             }
             Command::SeekBy(offset) if loaded => {
+                self.osd.show_seek((offset as f64 / 1e6).round() as i64);
                 if let Some(current) = self.current_position() {
                     let delta = Duration::from_micros(offset.unsigned_abs());
                     let target = if offset >= 0 {
@@ -1447,7 +1802,10 @@ impl mpris::Provider for Window {
             }
             Command::OpenUri(uri) => self.open_file(&gio::File::for_uri(&uri)),
             // `value-changed` di slider yang meneruskan ke player.
-            Command::SetVolume(volume) => self.volume.set_value(volume),
+            Command::SetVolume(volume) => {
+                self.volume.set_value(volume);
+                self.show_volume_osd();
+            }
             Command::Raise => self.window.present(),
             Command::Quit => self.window.close(),
             _ => {}
